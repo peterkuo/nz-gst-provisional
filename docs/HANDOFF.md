@@ -45,3 +45,11 @@ node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs nz-gst-provisional
 ## 已知限制與下一步
 - 預設以紐西蘭標準 3 月 31 日結算日（31 March balance date）計算分期日；非標準結算日或使用 Ratio / AIM / Estimation 方法者須於 myIR 確認實際日期與金額。
 - 待轉正（移除 `Beta`）前可補齊 18 語系完整 UI 翻譯（若需）、5 角色黑盒假人驗貨（Persona QA）與實機 Safari / Chrome 安裝測試。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T23:59:55.731Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/nz-gst-provisional（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/nz-gst-provisional/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs nz-gst-provisional --sync --queue` 投遞至 `webApps` 待合批收錄。
