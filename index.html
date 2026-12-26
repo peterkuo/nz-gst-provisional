@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="NZ GST 15% & Prov Tax — offline New Zealand IRD 15% GST (3/23 extraction, $60k threshold) and Provisional Tax ($5k RIT, +5% uplift instalments) calculator.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="NZ GST 15% &amp; Prov Tax">
+  <meta property="og:description" content="Calculate New Zealand 15% GST (3/23 extraction, $60k threshold) and IRD Provisional Tax ($5k RIT, +5% uplift instalments) offline.">
+  <title>NZ GST 15% &amp; Prov Tax</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle" data-text="appTitle">NZ GST 15% &amp; Prov Tax</strong>
+          <span class="region-badge" data-text="regionBadge">NZ Only</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <nav class="mode-tabs" role="tablist" aria-label="Calculator mode">
+      <button id="tabGst" type="button" role="tab" aria-selected="true" aria-controls="panelGst" data-text="tabGst">15% GST &amp; $60k</button>
+      <button id="tabProv" type="button" role="tab" aria-selected="false" aria-controls="panelProv" data-text="tabProv">Provisional Tax</button>
+    </nav>
+
+    <section id="panelGst" class="panel-stack" role="tabpanel" aria-labelledby="tabGst">
+      <section class="card hero-card" aria-live="polite">
+        <div class="hero-head">
+          <span id="gstHeroLabel" class="label" data-text="gstHeroLabelIncl">15% GST extracted (3/23)</span>
+          <span id="gstModePill" class="status-pill" data-status="safe">Incl. → Excl. (× 3/23)</span>
+        </div>
+        <div class="hero-metric">
+          <output id="gstHeroValue" dir="ltr">$150.00</output>
+          <span id="gstSubMetric" class="sub-metric">Excl. GST: $1,000.00</span>
+        </div>
+        <div class="breakdown-3">
+          <div class="bd-cell">
+            <span data-text="bdExcl">Excl. GST</span>
+            <strong id="bdExcl" class="num" dir="ltr">$1,000.00</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdGst">15% GST</span>
+            <strong id="bdGst" class="num accent-text" dir="ltr">$150.00</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdIncl">Incl. GST</span>
+            <strong id="bdIncl" class="num" dir="ltr">$1,150.00</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card controls-card">
+        <div class="field">
+          <span class="label" data-text="gstDirLabel">Calculation direction</span>
+          <div class="mode-row" role="group">
+            <button id="dirInclToExcl" type="button" class="mode-btn" aria-pressed="true" data-text="dirInclToExcl">Incl. GST → Excl. (× 3/23)</button>
+            <button id="dirExclToIncl" type="button" class="mode-btn" aria-pressed="false" data-text="dirExclToIncl">Excl. GST → Incl. (+15%)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="gstAmount" class="label" data-text="gstAmountLabel">Amount (NZD)</label>
+          <div class="stepper">
+            <button id="gstAmountDown" type="button" aria-label="−100">−100</button>
+            <input id="gstAmount" type="number" inputmode="decimal" min="0" max="100000000" step="10" value="1150">
+            <button id="gstAmountUp" type="button" aria-label="+100">+100</button>
+          </div>
+          <div class="preset-row" role="group" aria-label="Quick amounts">
+            <button type="button" class="pill-sm preset-gst" data-val="115">$115</button>
+            <button type="button" class="pill-sm preset-gst" data-val="500">$500</button>
+            <button type="button" class="pill-sm preset-gst" data-val="1150">$1,150</button>
+            <button type="button" class="pill-sm preset-gst" data-val="5000">$5,000</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card threshold-card">
+        <div class="hero-head">
+          <span class="label" data-text="regHeading">12-Month Turnover &amp; $60k Threshold</span>
+          <span id="regStatusPill" class="status-pill" data-status="safe">Voluntary (&lt; $60k)</span>
+        </div>
+
+        <div class="field">
+          <label for="turnoverInput" class="label muted" data-text="turnoverLabel">12-month taxable sales (NZD)</label>
+          <div class="stepper">
+            <button id="turnoverDown" type="button" aria-label="−5000">−5k</button>
+            <input id="turnoverInput" type="number" inputmode="numeric" min="0" max="500000" step="500" value="48000">
+            <button id="turnoverUp" type="button" aria-label="+5000">+5k</button>
+          </div>
+          <input id="turnoverRange" type="range" min="0" max="120000" step="1000" value="48000" aria-label="12-month taxable sales slider">
+        </div>
+
+        <div class="meter-wrap" aria-hidden="true">
+          <div class="meter-track">
+            <div id="regBarFill" class="meter-fill" style="width: 80%"></div>
+          </div>
+          <div class="meter-labels num" dir="ltr">
+            <span>$0</span>
+            <span data-text="regThresholdMark">$60,000 IRD limit</span>
+          </div>
+        </div>
+        <p id="regSummaryText" class="muted num"></p>
+
+        <div class="action-row">
+          <button id="copyGstSummary" type="button" class="btn-secondary">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span data-text="copySummary">Copy summary</span>
+          </button>
+          <button id="resetGst" type="button" class="btn-ghost" data-text="reset">Reset</button>
+        </div>
+        <p class="disclaimer" data-text="disclaimerShort"></p>
+      </section>
+    </section>
+
+    <section id="panelProv" class="panel-stack" role="tabpanel" aria-labelledby="tabProv" hidden>
+      <section class="card hero-card" aria-live="polite">
+        <div class="hero-head">
+          <span id="provHeroLabel" class="label">Total provisional tax (+5%)</span>
+          <span id="provStatusPill" class="status-pill" data-status="safe">Required (&gt; $5k RIT)</span>
+        </div>
+        <div class="hero-metric">
+          <output id="provHeroValue" dir="ltr">$8,400.00</output>
+          <span id="provSubMetric" class="sub-metric">3 instalments of $2,800.00</span>
+        </div>
+        <div class="breakdown-3">
+          <div class="bd-cell">
+            <span data-text="bdRit">Prior year RIT</span>
+            <strong id="bdRit" class="num" dir="ltr">$8,000.00</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdUplift">Uplift amount</span>
+            <strong id="bdUplift" class="num" dir="ltr">$400.00</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdPerInst">Per instalment</span>
+            <strong id="bdPerInst" class="num accent-text" dir="ltr">$2,800.00</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card controls-card">
+        <div class="field">
+          <label for="ritInput" class="label" data-text="ritLabel">Prior year Residual Income Tax (RIT)</label>
+          <div class="stepper">
+            <button id="ritDown" type="button" aria-label="−500">−500</button>
+            <input id="ritInput" type="number" inputmode="numeric" min="0" max="500000" step="100" value="8000">
+            <button id="ritUp" type="button" aria-label="+500">+500</button>
+          </div>
+          <input id="ritRange" type="range" min="0" max="80000" step="250" value="8000" aria-label="Prior year RIT slider">
+          <div class="preset-row" role="group" aria-label="Quick RIT examples">
+            <button type="button" class="pill-sm preset-rit" data-val="4500">$4,500</button>
+            <button type="button" class="pill-sm preset-rit" data-val="5000">$5,000</button>
+            <button type="button" class="pill-sm preset-rit" data-val="8000">$8,000</button>
+            <button type="button" class="pill-sm preset-rit" data-val="25000">$25,000</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="freqLabel">31 March balance date schedule</span>
+          <div class="mode-row" role="group">
+            <button id="freqStandard3" type="button" class="mode-btn" aria-pressed="true" data-text="freqStandard3">3 instalments (Standard / 1–2mo GST)</button>
+            <button id="freqSixMo2" type="button" class="mode-btn" aria-pressed="false" data-text="freqSixMo2">2 instalments (6-monthly GST)</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card chart-card">
+        <div class="chart-head">
+          <h2 class="chart-title" data-text="scheduleTitle">Instalment Schedule &amp; $5k RIT Radar</h2>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="provSvg" viewBox="0 0 640 168" role="img" aria-label="Provisional tax instalments and $5,000 RIT threshold chart"></svg>
+        </div>
+
+        <ul id="instalmentList" class="inst-list"></ul>
+        <p id="safeHarbourNote" class="muted"></p>
+
+        <div class="action-row">
+          <button id="copyProvSummary" type="button" class="btn-secondary">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span data-text="copySummary">Copy summary</span>
+          </button>
+          <button id="resetProv" type="button" class="btn-ghost" data-text="reset">Reset</button>
+        </div>
+        <p class="disclaimer" data-text="disclaimerShort"></p>
+      </section>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Rules</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="upliftHeading">Provisional Tax Uplift Option</h3>
+      <div class="rule-list" role="group">
+        <button id="upliftStd5" type="button" class="rule-btn" aria-pressed="true" data-text="upliftStd5">Standard Option (+5% on prior year RIT)</button>
+        <button id="upliftPrior10" type="button" class="rule-btn" aria-pressed="false" data-text="upliftPrior10">Prior-2yr Fallback (+10% if prior return unfiled)</button>
+      </div>
+      <p data-text="upliftNote"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Official Constants (NZ)</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="nz-gst-provisional.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=nz-gst-provisional&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+</body>
+</html>
