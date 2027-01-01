@@ -1,0 +1,1709 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="NZ GST 15% & Prov Tax — offline New Zealand IRD 15% GST (3/23 extraction, $60k threshold) and Provisional Tax ($5k RIT, +5% uplift instalments) calculator.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="NZ GST 15% &amp; Prov Tax">
+  <meta property="og:description" content="Calculate New Zealand 15% GST (3/23 extraction, $60k threshold) and IRD Provisional Tax ($5k RIT, +5% uplift instalments) offline.">
+  <title>NZ GST 15% &amp; Prov Tax</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --ink: #222d26;
+  --muted: #56635b;
+  --accent: #275342;
+  --accent-soft: #e6efe9;
+  --warn: #9a5b13;
+  --warn-soft: #fbf2e1;
+  --danger: #a63429;
+  --danger-soft: #faeae8;
+  --line: #e2e0d5;
+  --soft: #ebe8dd;
+  --radius: 14px;
+  --tap-min: 44px;
+  font: 100%/1.45 system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+* { box-sizing: border-box }
+
+[hidden] { display: none !important; }
+/* Keep the backdrop full-bleed and the header below the upper blur. */
+:root { --top-gap: 40px }
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 6svh, 72px) }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 28px }
+}
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+}
+
+main {
+  width: min(100%, 46rem);
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.title-row strong {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.region-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.ver-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  user-select: text;
+}
+
+.beta-tag { color: var(--muted); font-weight: 500 }
+.byline { color: var(--muted); opacity: 0.85 }
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+button, select, input[type="number"], #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font: inherit;
+  border: 0;
+  border-radius: 11px;
+  background: var(--soft);
+  color: inherit;
+  padding: 8px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  white-space: nowrap;
+  font-size: 0.94rem;
+}
+
+button:active { filter: brightness(0.92) }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+
+.mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  background: var(--soft);
+  padding: 4px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+}
+
+.mode-tabs button {
+  background: transparent;
+  font-weight: 600;
+  font-size: 0.94rem;
+  min-height: 44px;
+  border-radius: 10px;
+  color: var(--muted);
+}
+
+.mode-tabs button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #0001;
+}
+
+.panel-stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.panel-stack[hidden] {
+  display: none;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hero-card { gap: 10px }
+
+.hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.status-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.status-pill[data-status="near"] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.status-pill[data-status="over"] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.hero-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#gstHeroValue, #provHeroValue {
+  font-size: clamp(2.1rem, 7vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.sub-metric {
+  font-size: 0.94rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.num { font-variant-numeric: tabular-nums }
+.muted { color: var(--muted); font-size: 0.84rem; margin: 0 }
+.accent-text { color: var(--accent) }
+
+.breakdown-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.bd-cell {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bd-cell span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.bd-cell strong {
+  font-size: 0.96rem;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mode-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mode-btn {
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 8px 10px;
+  min-height: 46px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  line-height: 1.25;
+}
+
+.mode-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.stepper button {
+  min-width: 56px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  background: var(--soft);
+}
+
+.stepper input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  cursor: text;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pill-sm {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.pill-sm[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.meter-wrap {
+  display: grid;
+  gap: 4px;
+}
+
+.meter-track {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.15s ease;
+}
+
+.meter-fill[data-status="near"] { background: var(--warn) }
+.meter-fill[data-status="over"] { background: var(--danger) }
+
+.meter-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chart-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.svg-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+#provSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.inst-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.inst-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+
+.inst-date {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.inst-date strong { color: var(--ink) }
+.inst-date small { color: var(--muted); font-size: 0.78rem }
+
+.action-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.btn-secondary {
+  flex: 1 1 12rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  padding: 8px 14px;
+}
+
+.btn-ico {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+@media (max-width: 600px) {
+  .breakdown-3 { grid-template-columns: 1fr }
+  .mode-row { grid-template-columns: 1fr }
+  .preset-row { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+
+/* Help dialog & template update/history/footer rules */
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: #262d294d }
+dialog form { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+h2 { margin: 0 }
+h3 { margin: 1rem 0 .25rem; font-size: 1rem }
+p { margin-top: .25rem }
+
+#share {
+  display: block;
+  width: 100%;
+  margin-top: .75rem;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.help-section {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rule-list {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+}
+
+.rule-btn {
+  text-align: start;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.rule-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+#offline { display: block; margin-top: 1rem; text-align: center; text-decoration: none }
+footer { border-top: 1px solid #d3d3c9; margin-top: 1.5rem; padding-top: 1rem; font-size: .92rem }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center }
+footer a, summary { color: var(--accent); cursor: pointer }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
+
+#update[hidden] { display: none }
+#update { max-width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--soft); overflow-wrap: anywhere; margin-top: 12px }
+#update:disabled { opacity: .6 }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: .94rem }
+#offline { overflow-wrap: anywhere }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line, #d3d3c9); overflow-wrap: anywhere }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer }
+#versions[open] { padding-bottom: 10px }
+#versions p { margin: 6px 0 12px; font-size: .94rem; line-height: 1.5 }
+.current-version { font-weight: 600 }
+#pastVersions { list-style: none; padding: 0; margin: 0 }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line, #d3d3c9); flex-wrap: wrap }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums }
+#pastVersions time { display: block; font-weight: 400; font-size: .85rem; color: var(--muted) }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--soft); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100% }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer }
+#versions [hidden] { display: none }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px }
+#pastVersions a:active { opacity: .72 }
+
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: .92rem;
+  max-width: min(92vw, 26rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  box-shadow: 0 6px 20px #0003;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+#toast:not(:popover-open):not(.show) { display: none; }
+#toast:popover-open, #toast.show { opacity: 1 }
+#toast.has-action { pointer-events: auto }
+#undoBtn[hidden] { display: none }
+#undoBtn {
+  min-width: auto;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle" data-text="appTitle">NZ GST 15% &amp; Prov Tax</strong>
+          <span class="region-badge" data-text="regionBadge">NZ Only</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <nav class="mode-tabs" role="tablist" aria-label="Calculator mode">
+      <button id="tabGst" type="button" role="tab" aria-selected="true" aria-controls="panelGst" data-text="tabGst">15% GST &amp; $60k</button>
+      <button id="tabProv" type="button" role="tab" aria-selected="false" aria-controls="panelProv" data-text="tabProv">Provisional Tax</button>
+    </nav>
+
+    <section id="panelGst" class="panel-stack" role="tabpanel" aria-labelledby="tabGst">
+      <section class="card hero-card" aria-live="polite">
+        <div class="hero-head">
+          <span id="gstHeroLabel" class="label" data-text="gstHeroLabelIncl">15% GST extracted (3/23)</span>
+          <span id="gstModePill" class="status-pill" data-status="safe">Incl. → Excl. (× 3/23)</span>
+        </div>
+        <div class="hero-metric">
+          <output id="gstHeroValue" dir="ltr">$150.00</output>
+          <span id="gstSubMetric" class="sub-metric">Excl. GST: $1,000.00</span>
+        </div>
+        <div class="breakdown-3">
+          <div class="bd-cell">
+            <span data-text="bdExcl">Excl. GST</span>
+            <strong id="bdExcl" class="num" dir="ltr">$1,000.00</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdGst">15% GST</span>
+            <strong id="bdGst" class="num accent-text" dir="ltr">$150.00</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdIncl">Incl. GST</span>
+            <strong id="bdIncl" class="num" dir="ltr">$1,150.00</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card controls-card">
+        <div class="field">
+          <span class="label" data-text="gstDirLabel">Calculation direction</span>
+          <div class="mode-row" role="group">
+            <button id="dirInclToExcl" type="button" class="mode-btn" aria-pressed="true" data-text="dirInclToExcl">Incl. GST → Excl. (× 3/23)</button>
+            <button id="dirExclToIncl" type="button" class="mode-btn" aria-pressed="false" data-text="dirExclToIncl">Excl. GST → Incl. (+15%)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="gstAmount" class="label" data-text="gstAmountLabel">Amount (NZD)</label>
+          <div class="stepper">
+            <button id="gstAmountDown" type="button" aria-label="−100">−100</button>
+            <input id="gstAmount" type="number" inputmode="decimal" min="0" max="100000000" step="10" value="1150">
+            <button id="gstAmountUp" type="button" aria-label="+100">+100</button>
+          </div>
+          <div class="preset-row" role="group" aria-label="Quick amounts">
+            <button type="button" class="pill-sm preset-gst" data-val="115">$115</button>
+            <button type="button" class="pill-sm preset-gst" data-val="500">$500</button>
+            <button type="button" class="pill-sm preset-gst" data-val="1150">$1,150</button>
+            <button type="button" class="pill-sm preset-gst" data-val="5000">$5,000</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card threshold-card">
+        <div class="hero-head">
+          <span class="label" data-text="regHeading">12-Month Turnover &amp; $60k Threshold</span>
+          <span id="regStatusPill" class="status-pill" data-status="safe">Voluntary (&lt; $60k)</span>
+        </div>
+
+        <div class="field">
+          <label for="turnoverInput" class="label muted" data-text="turnoverLabel">12-month taxable sales (NZD)</label>
+          <div class="stepper">
+            <button id="turnoverDown" type="button" aria-label="−5000">−5k</button>
+            <input id="turnoverInput" type="number" inputmode="numeric" min="0" max="500000" step="500" value="48000">
+            <button id="turnoverUp" type="button" aria-label="+5000">+5k</button>
+          </div>
+          <input id="turnoverRange" type="range" min="0" max="120000" step="1000" value="48000" aria-label="12-month taxable sales slider">
+        </div>
+
+        <div class="meter-wrap" aria-hidden="true">
+          <div class="meter-track">
+            <div id="regBarFill" class="meter-fill" style="width: 80%"></div>
+          </div>
+          <div class="meter-labels num" dir="ltr">
+            <span>$0</span>
+            <span data-text="regThresholdMark">$60,000 IRD limit</span>
+          </div>
+        </div>
+        <p id="regSummaryText" class="muted num"></p>
+
+        <div class="action-row">
+          <button id="copyGstSummary" type="button" class="btn-secondary">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span data-text="copySummary">Copy summary</span>
+          </button>
+          <button id="resetGst" type="button" class="btn-ghost" data-text="reset">Reset</button>
+        </div>
+        <p class="disclaimer" data-text="disclaimerShort"></p>
+      </section>
+    </section>
+
+    <section id="panelProv" class="panel-stack" role="tabpanel" aria-labelledby="tabProv" hidden>
+      <section class="card hero-card" aria-live="polite">
+        <div class="hero-head">
+          <span id="provHeroLabel" class="label">Total provisional tax (+5%)</span>
+          <span id="provStatusPill" class="status-pill" data-status="safe">Required (&gt; $5k RIT)</span>
+        </div>
+        <div class="hero-metric">
+          <output id="provHeroValue" dir="ltr">$8,400.00</output>
+          <span id="provSubMetric" class="sub-metric">3 instalments of $2,800.00</span>
+        </div>
+        <div class="breakdown-3">
+          <div class="bd-cell">
+            <span data-text="bdRit">Prior year RIT</span>
+            <strong id="bdRit" class="num" dir="ltr">$8,000.00</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdUplift">Uplift amount</span>
+            <strong id="bdUplift" class="num" dir="ltr">$400.00</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdPerInst">Per instalment</span>
+            <strong id="bdPerInst" class="num accent-text" dir="ltr">$2,800.00</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card controls-card">
+        <div class="field">
+          <label for="ritInput" class="label" data-text="ritLabel">Prior year Residual Income Tax (RIT)</label>
+          <div class="stepper">
+            <button id="ritDown" type="button" aria-label="−500">−500</button>
+            <input id="ritInput" type="number" inputmode="numeric" min="0" max="500000" step="100" value="8000">
+            <button id="ritUp" type="button" aria-label="+500">+500</button>
+          </div>
+          <input id="ritRange" type="range" min="0" max="80000" step="250" value="8000" aria-label="Prior year RIT slider">
+          <div class="preset-row" role="group" aria-label="Quick RIT examples">
+            <button type="button" class="pill-sm preset-rit" data-val="4500">$4,500</button>
+            <button type="button" class="pill-sm preset-rit" data-val="5000">$5,000</button>
+            <button type="button" class="pill-sm preset-rit" data-val="8000">$8,000</button>
+            <button type="button" class="pill-sm preset-rit" data-val="25000">$25,000</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="freqLabel">31 March balance date schedule</span>
+          <div class="mode-row" role="group">
+            <button id="freqStandard3" type="button" class="mode-btn" aria-pressed="true" data-text="freqStandard3">3 instalments (Standard / 1–2mo GST)</button>
+            <button id="freqSixMo2" type="button" class="mode-btn" aria-pressed="false" data-text="freqSixMo2">2 instalments (6-monthly GST)</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card chart-card">
+        <div class="chart-head">
+          <h2 class="chart-title" data-text="scheduleTitle">Instalment Schedule &amp; $5k RIT Radar</h2>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="provSvg" viewBox="0 0 640 168" role="img" aria-label="Provisional tax instalments and $5,000 RIT threshold chart"></svg>
+        </div>
+
+        <ul id="instalmentList" class="inst-list"></ul>
+        <p id="safeHarbourNote" class="muted"></p>
+
+        <div class="action-row">
+          <button id="copyProvSummary" type="button" class="btn-secondary">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span data-text="copySummary">Copy summary</span>
+          </button>
+          <button id="resetProv" type="button" class="btn-ghost" data-text="reset">Reset</button>
+        </div>
+        <p class="disclaimer" data-text="disclaimerShort"></p>
+      </section>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Rules</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="upliftHeading">Provisional Tax Uplift Option</h3>
+      <div class="rule-list" role="group">
+        <button id="upliftStd5" type="button" class="rule-btn" aria-pressed="true" data-text="upliftStd5">Standard Option (+5% on prior year RIT)</button>
+        <button id="upliftPrior10" type="button" class="rule-btn" aria-pressed="false" data-text="upliftPrior10">Prior-2yr Fallback (+10% if prior return unfiled)</button>
+      </div>
+      <p data-text="upliftNote"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Official Constants (NZ)</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=nz-gst-provisional&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+<script>
+const RELEASE = 'v002';
+</script>
+<script>
+'use strict';
+
+// (A)-class New Zealand app: UI supports English (en) per specification.
+// Any unsupported primary browser language falls back to English per webapp-kit/languages.md.
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "NZ GST 15% & Prov Tax",
+    "regionBadge": "NZ Only",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help & Rules",
+    "close": "Close",
+    "share": "Share",
+    "shareCopied": "Link copied.",
+    "shareFailed": "Unable to share or copy the link.",
+    "tabGst": "15% GST & $60k",
+    "tabProv": "Provisional Tax",
+    "gstHeroLabelIncl": "15% GST extracted (3/23)",
+    "gstHeroLabelExcl": "GST-inclusive total (+15%)",
+    "gstPillIncl": "Incl. → Excl. (× 3/23)",
+    "gstPillExcl": "Excl. → Incl. (+15%)",
+    "gstSubIncl": "Excl. GST: {excl}",
+    "gstSubExcl": "GST component: {gst}",
+    "bdExcl": "Excl. GST",
+    "bdGst": "15% GST",
+    "bdIncl": "Incl. GST",
+    "gstDirLabel": "Calculation direction",
+    "dirInclToExcl": "Incl. GST → Excl. (× 3/23)",
+    "dirExclToIncl": "Excl. GST → Incl. (+15%)",
+    "gstAmountLabel": "Amount (NZD)",
+    "presetsLabel": "Quick amounts",
+    "regHeading": "12-Month Turnover & $60k Threshold",
+    "regStatusVoluntary": "Voluntary (< $60k)",
+    "regStatusApproaching": "Approaching $60k",
+    "regStatusCompulsory": "Compulsory (≥ $60k)",
+    "turnoverLabel": "12-month taxable sales (NZD)",
+    "regThresholdMark": "$60,000 IRD limit",
+    "regSummaryUnder": "{rem} headroom before compulsory $60,000 GST registration ({pct}%).",
+    "regSummaryNear": "Only {rem} below $60,000 — prepare to register if sales reach $60k in any 12-month window ({pct}%).",
+    "regSummaryOver": "{over} above the $60,000 compulsory registration threshold ({pct}%).",
+    "provHeroLabel": "Total provisional tax ({uplift})",
+    "provHeroExemptLabel": "Provisional tax not required",
+    "provStatusExempt": "RIT ≤ $5,000",
+    "provStatusRequired": "Required (> $5k RIT)",
+    "provSubRequired": "{count} instalments of {each} (31 Mar balance date)",
+    "provSubExempt": "Pay any terminal tax by 7 Feb (or 7 Apr with tax agent)",
+    "bdRit": "Prior year RIT",
+    "bdUplift": "Uplift amount",
+    "bdPerInst": "Per instalment",
+    "ritLabel": "Prior year Residual Income Tax (RIT)",
+    "ritPresetsLabel": "Quick RIT examples",
+    "freqLabel": "31 March balance date schedule",
+    "freqStandard3": "3 instalments (Standard / 1–2mo GST)",
+    "freqSixMo2": "2 instalments (6-monthly GST)",
+    "scheduleTitle": "Instalment Schedule & $5k RIT Radar",
+    "scheduleExemptNote": "RIT is $5,000 or less ({headroom} below threshold). Provisional tax is optional; settle any tax at terminal date.",
+    "safeHarbourEligible": "Safe harbour note: If final RIT stays under $60,000 under the Standard Option, IRD generally applies UOMI only from terminal tax date.",
+    "safeHarbourAbove": "Above $60,000 RIT: UOMI safe harbour does not apply — review final instalment against actual expected RIT.",
+    "copySummary": "Copy summary",
+    "reset": "Reset",
+    "copied": "Summary copied to clipboard.",
+    "copyFallback": "Copy failed. Please select and copy from screen.",
+    "resetDone": "Inputs reset.",
+    "undo": "Undo",
+    "disclaimerShort": "Local estimate only (NZ IRD 2025–2026 rules). Not official legal, tax, or financial advice.",
+    "upliftHeading": "Provisional Tax Uplift Option",
+    "upliftStd5": "Standard Option (+5% on prior year RIT)",
+    "upliftPrior10": "Prior-2yr Fallback (+10% if prior return unfiled)",
+    "upliftNote": "Default IRD Standard Option adds 5% to prior year RIT when RIT exceeded $5,000. If last year's return is not yet filed, IRD temporarily uses 110% of tax from two years prior.",
+    "regionHeading": "Applicable Region & Official Constants (NZ)",
+    "regionNotice": "Built strictly for New Zealand (NZ) IRD rules (2025–2026): 15% GST (official 3/23 extraction), $60,000 12-month registration threshold (GST Act 1985 s 51), $5,000 RIT provisional tax threshold, +5% standard uplift, 31 March balance date due dates (28 Aug / 15 Jan / 7 May, or 28 Oct / 7 May for 6-monthly GST), and $60,000 UOMI safe harbour. Local estimate only — not official legal, tax, or financial advice. Verify figures in myIR or with your accountant.",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "moreApps": "More apps by TaiOne ↗",
+    "moreAppsAria": "More apps by TaiOne (opens in a new tab)",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "gstSummaryTemplate": "NZ 15% GST Estimate ({dir})\nExcl. GST: {excl} · 15% GST: {gst} · Incl. GST: {incl}\n12m Turnover: {turnover} ({regStatus} vs $60k threshold)",
+    "provSummaryTemplate": "NZ IRD Provisional Tax Estimate ({uplift})\nPrior RIT: {rit} · Total Prov Tax: {total}\nSchedule ({freq}): {schedule}"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = String(tag).toLowerCase().replaceAll('_', '-').split('-');
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// New Zealand IRD 2025-2026 constants
+const GST_RATE = 0.15;
+const GST_EXTRACTION_NUM = 3;
+const GST_EXTRACTION_DEN = 23;
+const GST_REG_THRESHOLD = 60000;
+const GST_NEAR_THRESHOLD = 50000;
+
+const PROV_RIT_THRESHOLD = 5000;
+const PROV_UPLIFT_STD = 0.05;
+const PROV_UPLIFT_PRIOR2 = 0.10;
+const PROV_SAFE_HARBOUR_RIT = 60000;
+
+function roundCents(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+function clampMoney(value, max = 100000000) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(max, roundCents(n));
+}
+
+function computeGst(amount, direction = 'inclToExcl') {
+  const safe = clampMoney(amount);
+  const mode = direction === 'exclToIncl' ? 'exclToIncl' : 'inclToExcl';
+  let excl = 0;
+  let gst = 0;
+  let incl = 0;
+  if (mode === 'inclToExcl') {
+    incl = safe;
+    gst = roundCents((incl * GST_EXTRACTION_NUM) / GST_EXTRACTION_DEN);
+    excl = roundCents(incl - gst);
+  } else {
+    excl = safe;
+    gst = roundCents(excl * GST_RATE);
+    incl = roundCents(excl + gst);
+  }
+  return {
+    direction: mode,
+    excl,
+    gst,
+    incl,
+    rateLabel: mode === 'inclToExcl' ? '3/23' : '15%'
+  };
+}
+
+function computeGstThreshold(turnover12m) {
+  const turnover = clampMoney(turnover12m);
+  const remaining = roundCents(Math.max(0, GST_REG_THRESHOLD - turnover));
+  const excess = roundCents(Math.max(0, turnover - GST_REG_THRESHOLD));
+  const pct = Math.round((turnover / GST_REG_THRESHOLD) * 1000) / 10;
+  const barRatio = Math.max(0, Math.min(1, turnover / GST_REG_THRESHOLD));
+  let status = 'voluntary';
+  if (turnover >= GST_REG_THRESHOLD) status = 'compulsory';
+  else if (turnover >= GST_NEAR_THRESHOLD) status = 'approaching';
+  return {
+    turnover,
+    threshold: GST_REG_THRESHOLD,
+    nearThreshold: GST_NEAR_THRESHOLD,
+    remaining,
+    excess,
+    pct,
+    barRatio,
+    status
+  };
+}
+
+function computeProvisionalTax(options = {}) {
+  const rit = clampMoney(options.prevRit);
+  const upliftMode = options.upliftMode === 'prior2yr10' ? 'prior2yr10' : 'standard5';
+  const gstFrequency = options.gstFrequency === 'sixMonthly2' ? 'sixMonthly2' : 'standard3';
+  const required = rit > PROV_RIT_THRESHOLD;
+  const upliftRate = upliftMode === 'prior2yr10' ? PROV_UPLIFT_PRIOR2 : PROV_UPLIFT_STD;
+  const totalProv = required ? roundCents(rit * (1 + upliftRate)) : 0;
+  const upliftAmount = required ? roundCents(totalProv - rit) : 0;
+
+  const dates = gstFrequency === 'sixMonthly2'
+    ? ['28 Oct', '7 May']
+    : ['28 Aug', '15 Jan', '7 May'];
+  const count = dates.length;
+  const totalCents = Math.round(totalProv * 100);
+  const baseCents = Math.floor(totalCents / count);
+  let assigned = 0;
+
+  const instalments = dates.map((date, idx) => {
+    const cents = required
+      ? (idx === count - 1 ? totalCents - assigned : baseCents)
+      : 0;
+    assigned += cents;
+    const sharePct = count === 2
+      ? (idx === 0 ? '50%' : '100%')
+      : (idx === 0 ? '33.3%' : idx === 1 ? '66.7%' : '100%');
+    return {
+      index: idx + 1,
+      date,
+      amount: cents / 100,
+      cumulativePct: sharePct
+    };
+  });
+
+  return {
+    rit,
+    threshold: PROV_RIT_THRESHOLD,
+    safeHarbourThreshold: PROV_SAFE_HARBOUR_RIT,
+    required,
+    upliftMode,
+    upliftRate,
+    upliftAmount,
+    totalProv,
+    perInstalment: instalments[0]?.amount ?? 0,
+    instalmentCount: count,
+    gstFrequency,
+    instalments,
+    safeHarbourEligible: rit < PROV_SAFE_HARBOUR_RIT,
+    headroomTo5k: required ? 0 : roundCents(PROV_RIT_THRESHOLD - rit),
+    over5kBy: required ? roundCents(rit - PROV_RIT_THRESHOLD) : 0,
+    status: required ? 'required' : 'exempt'
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    GST_RATE,
+    GST_EXTRACTION_NUM,
+    GST_EXTRACTION_DEN,
+    GST_REG_THRESHOLD,
+    GST_NEAR_THRESHOLD,
+    PROV_RIT_THRESHOLD,
+    PROV_UPLIFT_STD,
+    PROV_UPLIFT_PRIOR2,
+    PROV_SAFE_HARBOUR_RIT,
+    roundCents,
+    clampMoney,
+    computeGst,
+    computeGstThreshold,
+    computeProvisionalTax
+  };
+}
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const langStorageKey = 'nz-gst-provisional.language';
+const stateStorageKey = 'nz-gst-provisional.state';
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastText = el('toastText');
+const undoBtn = el('undoBtn');
+
+const DEFAULT_STATE = Object.freeze({
+  tab: 'gst',
+  gstDirection: 'inclToExcl',
+  gstAmount: 1150,
+  turnover12m: 48000,
+  prevRit: 8000,
+  gstFrequency: 'standard3',
+  upliftMode: 'standard5'
+});
+
+let state = { ...DEFAULT_STATE };
+let undoSnapshot = null;
+let toastTimer = 0;
+
+const fmtNZD = new Intl.NumberFormat('en-NZ', {
+  style: 'currency',
+  currency: 'NZD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+
+function formatMoney(val) {
+  return fmtNZD.format(Number(val) || 0);
+}
+
+function showToast(message, options = {}) {
+  if (!toast || !toastText) return;
+  clearTimeout(toastTimer);
+  toastText.textContent = String(message ?? '');
+  if (options.onUndo && undoBtn) {
+    undoBtn.hidden = false;
+    toast.classList.add('has-action');
+    undoBtn.onclick = () => {
+      options.onUndo();
+      hideToast();
+    };
+  } else if (undoBtn) {
+    undoBtn.hidden = true;
+    undoBtn.onclick = null;
+    toast.classList.remove('has-action');
+  }
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(hideToast, options.durationMs || 2200);
+}
+
+function hideToast() {
+  if (!toast) return;
+  clearTimeout(toastTimer);
+  toast.classList.remove('show', 'has-action');
+  if (undoBtn) {
+    undoBtn.hidden = true;
+    undoBtn.onclick = null;
+  }
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('archive:nz-gst-provisional:v002:' + stateStorageKey);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return;
+    if (parsed.tab === 'gst' || parsed.tab === 'prov') state.tab = parsed.tab;
+    if (parsed.gstDirection === 'inclToExcl' || parsed.gstDirection === 'exclToIncl') {
+      state.gstDirection = parsed.gstDirection;
+    }
+    if (Number.isFinite(Number(parsed.gstAmount))) state.gstAmount = clampMoney(parsed.gstAmount);
+    if (Number.isFinite(Number(parsed.turnover12m))) state.turnover12m = clampMoney(parsed.turnover12m, 500000);
+    if (Number.isFinite(Number(parsed.prevRit))) state.prevRit = clampMoney(parsed.prevRit, 500000);
+    if (parsed.gstFrequency === 'standard3' || parsed.gstFrequency === 'sixMonthly2') {
+      state.gstFrequency = parsed.gstFrequency;
+    }
+    if (parsed.upliftMode === 'standard5' || parsed.upliftMode === 'prior2yr10') {
+      state.upliftMode = parsed.upliftMode;
+    }
+  } catch {}
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('archive:nz-gst-provisional:v002:' + stateStorageKey, JSON.stringify(state));
+  } catch {}
+}
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:nz-gst-provisional:v002:' + langStorageKey)); } catch {}
+el('version').textContent = RELEASE;
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function fillTemplate(str, vars) {
+  return String(str).replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
+  for (const node of document.querySelectorAll('[data-text]')) node.textContent = t[node.dataset.text];
+  const moreApps = el('moreApps');
+  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'nz-gst-provisional', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  render();
+}
+
+function renderSvgChart(provResult) {
+  const svg = el('provSvg');
+  if (!svg) return;
+  const W = 640;
+  const H = 168;
+  const padL = 104;
+  const padR = 76;
+  const chartW = W - padL - padR;
+
+  const items = [];
+  items.push({
+    label: 'Prior RIT',
+    sub: provResult.required ? '> $5k' : '≤ $5k',
+    value: provResult.rit,
+    color: provResult.required ? '#275342' : '#7b877f'
+  });
+  for (const inst of provResult.instalments) {
+    items.push({
+      label: `P${inst.index} · ${inst.date}`,
+      sub: inst.cumulativePct,
+      value: inst.amount,
+      color: provResult.required ? '#3b735d' : '#c6c3b6'
+    });
+  }
+
+  const maxVal = Math.max(8000, provResult.rit * 1.1, provResult.totalProv * 0.65, 5000 * 1.4);
+  const scaleX = val => padL + Math.max(0, Math.min(1, val / maxVal)) * chartW;
+  const rowH = items.length === 3 ? 34 : 28;
+  const gapY = items.length === 3 ? 12 : 8;
+  const startY = 24;
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const makeSvg = (tag, attrs = {}, text) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  svg.replaceChildren();
+
+  // $5,000 RIT threshold vertical reference line
+  const threshX = scaleX(provResult.threshold);
+  svg.append(
+    makeSvg('line', {
+      x1: threshX, y1: 12, x2: threshX, y2: H - 14,
+      stroke: '#9a5b13', 'stroke-width': 1.5, 'stroke-dasharray': '4 3'
+    }),
+    makeSvg('text', {
+      x: threshX, y: 11, 'text-anchor': 'middle',
+      fill: '#9a5b13', 'font-size': 10.5, 'font-weight': 700
+    }, '$5k RIT limit')
+  );
+
+  items.forEach((item, idx) => {
+    const y = startY + idx * (rowH + gapY);
+    const barW = Math.max(2, scaleX(item.value) - padL);
+    svg.append(
+      makeSvg('text', {
+        x: padL - 8, y: y + rowH / 2 + 4,
+        'text-anchor': 'end', fill: '#222d26', 'font-size': 12, 'font-weight': 600
+      }, item.label),
+      makeSvg('rect', {
+        x: padL, y, width: chartW, height: rowH, rx: 6,
+        fill: '#ebe8dd'
+      }),
+      makeSvg('rect', {
+        x: padL, y, width: barW, height: rowH, rx: 6,
+        fill: item.color
+      }),
+      makeSvg('text', {
+        x: padL + chartW + 8, y: y + rowH / 2 + 4,
+        fill: '#222d26', 'font-size': 11.5, 'font-weight': 700
+      }, formatMoney(item.value))
+    );
+  });
+}
+
+function render() {
+  const t = messages[currentLang()];
+
+  // Tabs
+  const isGst = state.tab === 'gst';
+  el('tabGst').setAttribute('aria-selected', String(isGst));
+  el('tabProv').setAttribute('aria-selected', String(!isGst));
+  el('panelGst').hidden = !isGst;
+  el('panelProv').hidden = isGst;
+
+  // GST calculation
+  const gst = computeGst(state.gstAmount, state.gstDirection);
+  const inclMode = gst.direction === 'inclToExcl';
+  el('gstHeroLabel').textContent = inclMode ? t.gstHeroLabelIncl : t.gstHeroLabelExcl;
+  el('gstModePill').textContent = inclMode ? t.gstPillIncl : t.gstPillExcl;
+  el('gstHeroValue').textContent = formatMoney(inclMode ? gst.gst : gst.incl);
+  el('gstSubMetric').textContent = inclMode
+    ? fillTemplate(t.gstSubIncl, { excl: formatMoney(gst.excl) })
+    : fillTemplate(t.gstSubExcl, { gst: formatMoney(gst.gst) });
+  el('bdExcl').textContent = formatMoney(gst.excl);
+  el('bdGst').textContent = formatMoney(gst.gst);
+  el('bdIncl').textContent = formatMoney(gst.incl);
+
+  el('dirInclToExcl').setAttribute('aria-pressed', String(inclMode));
+  el('dirExclToIncl').setAttribute('aria-pressed', String(!inclMode));
+  if (document.activeElement !== el('gstAmount')) {
+    el('gstAmount').value = String(state.gstAmount);
+  }
+  for (const btn of document.querySelectorAll('.preset-gst')) {
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.val) === state.gstAmount));
+  }
+
+  // $60k registration threshold
+  const reg = computeGstThreshold(state.turnover12m);
+  const regStatusCode = reg.status === 'compulsory' ? 'over' : reg.status === 'approaching' ? 'near' : 'safe';
+  const regStatusLabel = reg.status === 'compulsory'
+    ? t.regStatusCompulsory
+    : reg.status === 'approaching' ? t.regStatusApproaching : t.regStatusVoluntary;
+  const regPill = el('regStatusPill');
+  regPill.dataset.status = regStatusCode;
+  regPill.textContent = regStatusLabel;
+
+  const bar = el('regBarFill');
+  bar.dataset.status = regStatusCode;
+  bar.style.width = `${Math.round(reg.barRatio * 100)}%`;
+
+  if (document.activeElement !== el('turnoverInput')) {
+    el('turnoverInput').value = String(state.turnover12m);
+  }
+  el('turnoverRange').value = String(Math.min(120000, state.turnover12m));
+  el('regSummaryText').textContent = reg.status === 'compulsory'
+    ? fillTemplate(t.regSummaryOver, { over: formatMoney(reg.excess), pct: reg.pct })
+    : reg.status === 'approaching'
+      ? fillTemplate(t.regSummaryNear, { rem: formatMoney(reg.remaining), pct: reg.pct })
+      : fillTemplate(t.regSummaryUnder, { rem: formatMoney(reg.remaining), pct: reg.pct });
+
+  // Provisional Tax
+  const prov = computeProvisionalTax({
+    prevRit: state.prevRit,
+    upliftMode: state.upliftMode,
+    gstFrequency: state.gstFrequency
+  });
+  const upliftPctText = prov.upliftMode === 'prior2yr10' ? '+10%' : '+5%';
+  el('provHeroLabel').textContent = prov.required
+    ? fillTemplate(t.provHeroLabel, { uplift: upliftPctText })
+    : t.provHeroExemptLabel;
+  const provPill = el('provStatusPill');
+  provPill.dataset.status = prov.required ? 'near' : 'safe';
+  provPill.textContent = prov.required ? t.provStatusRequired : t.provStatusExempt;
+
+  el('provHeroValue').textContent = formatMoney(prov.totalProv);
+  el('provSubMetric').textContent = prov.required
+    ? fillTemplate(t.provSubRequired, { count: prov.instalmentCount, each: formatMoney(prov.perInstalment) })
+    : t.provSubExempt;
+
+  el('bdRit').textContent = formatMoney(prov.rit);
+  el('bdUplift').textContent = formatMoney(prov.upliftAmount);
+  el('bdPerInst').textContent = formatMoney(prov.perInstalment);
+
+  if (document.activeElement !== el('ritInput')) {
+    el('ritInput').value = String(state.prevRit);
+  }
+  el('ritRange').value = String(Math.min(80000, state.prevRit));
+  for (const btn of document.querySelectorAll('.preset-rit')) {
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.val) === state.prevRit));
+  }
+
+  el('freqStandard3').setAttribute('aria-pressed', String(state.gstFrequency === 'standard3'));
+  el('freqSixMo2').setAttribute('aria-pressed', String(state.gstFrequency === 'sixMonthly2'));
+  el('upliftStd5').setAttribute('aria-pressed', String(state.upliftMode === 'standard5'));
+  el('upliftPrior10').setAttribute('aria-pressed', String(state.upliftMode === 'prior2yr10'));
+
+  const list = el('instalmentList');
+  list.replaceChildren();
+  for (const inst of prov.instalments) {
+    const li = document.createElement('li');
+    li.className = 'inst-item';
+    const left = document.createElement('div');
+    left.className = 'inst-date';
+    const dateStrong = document.createElement('strong');
+    dateStrong.textContent = `P${inst.index} · ${inst.date}`;
+    const pctSmall = document.createElement('small');
+    pctSmall.className = 'num';
+    pctSmall.textContent = `(${inst.cumulativePct} cumulative)`;
+    left.append(dateStrong, pctSmall);
+    const amt = document.createElement('strong');
+    amt.className = 'num';
+    amt.dir = 'ltr';
+    amt.textContent = formatMoney(inst.amount);
+    li.append(left, amt);
+    list.append(li);
+  }
+
+  el('safeHarbourNote').textContent = !prov.required
+    ? fillTemplate(t.scheduleExemptNote, { headroom: formatMoney(prov.headroomTo5k) })
+    : prov.safeHarbourEligible ? t.safeHarbourEligible : t.safeHarbourAbove;
+
+  renderSvgChart(prov);
+}
+
+async function copyText(text, successMsg, failMsg) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(successMsg);
+      return;
+    } catch {}
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    showToast(ok ? successMsg : failMsg);
+  } catch {
+    showToast(failMsg);
+  }
+}
+
+function wireEvents() {
+  language.onchange = () => {
+    choice = matchLanguage(language.value);
+    try {
+      if (choice) localStorage.setItem('archive:nz-gst-provisional:v002:' + langStorageKey, choice);
+      else localStorage.removeItem('archive:nz-gst-provisional:v002:' + langStorageKey);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+  window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+  el('help').onclick = () => dialog.showModal();
+
+  const shareBtn = el('share');
+  if (shareBtn) {
+    shareBtn.onclick = async () => {
+      const t = messages[currentLang()];
+      const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
+      const title = document.title;
+      const summary = url ? `${title} — ${url}` : title;
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share(url ? { title, text: title, url } : { title, text: title });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      await copyText(summary, t.shareCopied, t.shareFailed);
+    };
+  }
+
+  // Tabs
+  el('tabGst').onclick = () => { state.tab = 'gst'; saveState(); render(); };
+  el('tabProv').onclick = () => { state.tab = 'prov'; saveState(); render(); };
+
+  // GST controls
+  el('dirInclToExcl').onclick = () => { state.gstDirection = 'inclToExcl'; saveState(); render(); };
+  el('dirExclToIncl').onclick = () => { state.gstDirection = 'exclToIncl'; saveState(); render(); };
+
+  el('gstAmountDown').onclick = () => {
+    state.gstAmount = clampMoney(state.gstAmount - 100);
+    saveState();
+    render();
+  };
+  el('gstAmountUp').onclick = () => {
+    state.gstAmount = clampMoney(state.gstAmount + 100);
+    saveState();
+    render();
+  };
+  el('gstAmount').oninput = () => {
+    const val = el('gstAmount').value.trim();
+    state.gstAmount = val === '' ? 0 : clampMoney(val);
+    saveState();
+    render();
+  };
+  el('gstAmount').onblur = () => render();
+
+  for (const btn of document.querySelectorAll('.preset-gst')) {
+    btn.onclick = () => {
+      state.gstAmount = clampMoney(btn.dataset.val);
+      saveState();
+      render();
+    };
+  }
+
+  // Turnover $60k controls
+  el('turnoverDown').onclick = () => {
+    state.turnover12m = clampMoney(state.turnover12m - 5000, 500000);
+    saveState();
+    render();
+  };
+  el('turnoverUp').onclick = () => {
+    state.turnover12m = clampMoney(state.turnover12m + 5000, 500000);
+    saveState();
+    render();
+  };
+  el('turnoverInput').oninput = () => {
+    const val = el('turnoverInput').value.trim();
+    state.turnover12m = val === '' ? 0 : clampMoney(val, 500000);
+    saveState();
+    render();
+  };
+  el('turnoverInput').onblur = () => render();
+  el('turnoverRange').oninput = () => {
+    state.turnover12m = clampMoney(el('turnoverRange').value, 500000);
+    saveState();
+    render();
+  };
+
+  // Provisional Tax controls
+  el('ritDown').onclick = () => {
+    state.prevRit = clampMoney(state.prevRit - 500, 500000);
+    saveState();
+    render();
+  };
+  el('ritUp').onclick = () => {
+    state.prevRit = clampMoney(state.prevRit + 500, 500000);
+    saveState();
+    render();
+  };
+  el('ritInput').oninput = () => {
+    const val = el('ritInput').value.trim();
+    state.prevRit = val === '' ? 0 : clampMoney(val, 500000);
+    saveState();
+    render();
+  };
+  el('ritInput').onblur = () => render();
+  el('ritRange').oninput = () => {
+    state.prevRit = clampMoney(el('ritRange').value, 500000);
+    saveState();
+    render();
+  };
+
+  for (const btn of document.querySelectorAll('.preset-rit')) {
+    btn.onclick = () => {
+      state.prevRit = clampMoney(btn.dataset.val, 500000);
+      saveState();
+      render();
+    };
+  }
+
+  el('freqStandard3').onclick = () => { state.gstFrequency = 'standard3'; saveState(); render(); };
+  el('freqSixMo2').onclick = () => { state.gstFrequency = 'sixMonthly2'; saveState(); render(); };
+  el('upliftStd5').onclick = () => { state.upliftMode = 'standard5'; saveState(); render(); };
+  el('upliftPrior10').onclick = () => { state.upliftMode = 'prior2yr10'; saveState(); render(); };
+
+  // Copy & Reset
+  el('copyGstSummary').onclick = () => {
+    const t = messages[currentLang()];
+    const gst = computeGst(state.gstAmount, state.gstDirection);
+    const reg = computeGstThreshold(state.turnover12m);
+    const regLabel = reg.status === 'compulsory'
+      ? t.regStatusCompulsory
+      : reg.status === 'approaching' ? t.regStatusApproaching : t.regStatusVoluntary;
+    const msg = fillTemplate(t.gstSummaryTemplate, {
+      dir: gst.direction === 'inclToExcl' ? t.dirInclToExcl : t.dirExclToIncl,
+      excl: formatMoney(gst.excl),
+      gst: formatMoney(gst.gst),
+      incl: formatMoney(gst.incl),
+      turnover: formatMoney(reg.turnover),
+      regStatus: regLabel
+    });
+    copyText(msg, t.copied, t.copyFallback);
+  };
+
+  el('copyProvSummary').onclick = () => {
+    const t = messages[currentLang()];
+    const prov = computeProvisionalTax({
+      prevRit: state.prevRit,
+      upliftMode: state.upliftMode,
+      gstFrequency: state.gstFrequency
+    });
+    const schedule = prov.required
+      ? prov.instalments.map(i => `${i.date}: ${formatMoney(i.amount)}`).join(' | ')
+      : t.provStatusExempt;
+    const msg = fillTemplate(t.provSummaryTemplate, {
+      uplift: prov.upliftMode === 'prior2yr10' ? '+10%' : '+5%',
+      rit: formatMoney(prov.rit),
+      total: formatMoney(prov.totalProv),
+      freq: prov.gstFrequency === 'sixMonthly2' ? '2x (6-mo GST)' : '3x (Standard)',
+      schedule
+    });
+    copyText(msg, t.copied, t.copyFallback);
+  };
+
+  const resetAll = () => {
+    const t = messages[currentLang()];
+    undoSnapshot = { ...state };
+    const keepTab = state.tab;
+    state = { ...DEFAULT_STATE, tab: keepTab };
+    saveState();
+    render();
+    showToast(t.resetDone, {
+      durationMs: 4200,
+      onUndo: () => {
+        if (!undoSnapshot) return;
+        state = { ...undoSnapshot };
+        undoSnapshot = null;
+        saveState();
+        render();
+      }
+    });
+  };
+  el('resetGst').onclick = resetAll;
+  el('resetProv').onclick = resetAll;
+}
+
+loadState();
+wireEvents();
+translate();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'nz-gst-provisional-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
