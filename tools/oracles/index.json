@@ -1,0 +1,564 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "nz-gst-provisional",
+  "cases": [
+    {
+      "id": "NZ-LAW-01-ADD-GST-1000",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S1",
+        "GST Act 1985"
+      ],
+      "input": {
+        "amountNzd": "1000.00",
+        "mode": "add_gst",
+        "annualTurnoverNzd": "48000.00",
+        "priorYearRitNzd": "8000.00",
+        "gstFrequency": "standard3",
+        "upliftMode": "standard5"
+      },
+      "expected": {
+        "exclMinor": "100000",
+        "gstMinor": "15000",
+        "inclMinor": "115000"
+      },
+      "derivation": [
+        "excl = 100000 cents (NZ$1,000.00)",
+        "gst = round_half_up(100000 * 15 / 100) = 15000 cents (NZ$150.00)",
+        "incl = 100000 + 15000 = 115000 cents (NZ$1,150.00)"
+      ]
+    },
+    {
+      "id": "NZ-LAW-02-EXTRACT-GST-1150",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S1",
+        "GST Act 1985"
+      ],
+      "input": {
+        "amountNzd": "1150.00",
+        "mode": "extract_gst",
+        "annualTurnoverNzd": "48000.00",
+        "priorYearRitNzd": "8000.00",
+        "gstFrequency": "standard3",
+        "upliftMode": "standard5"
+      },
+      "expected": {
+        "exclMinor": "100000",
+        "gstMinor": "15000",
+        "inclMinor": "115000"
+      },
+      "derivation": [
+        "incl = 115000 cents (NZ$1,150.00)",
+        "gst = round_half_up(115000 * 3 / 23) = 15000 cents (NZ$150.00)",
+        "excl = 115000 - 15000 = 100000 cents (NZ$1,000.00)"
+      ]
+    },
+    {
+      "id": "NZ-LAW-03A-TURNOVER-65000",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S1",
+        "GST Act 1985 s 51(1)"
+      ],
+      "input": {
+        "amountNzd": "1150.00",
+        "mode": "extract_gst",
+        "annualTurnoverNzd": "65000.00",
+        "priorYearRitNzd": "8000.00",
+        "gstFrequency": "standard3",
+        "upliftMode": "standard5"
+      },
+      "expected": {
+        "gstRegMandatory": true,
+        "gstRegExactAt60k": false,
+        "gstRegExcessMinor": "500000",
+        "gstRegRemainingMinor": "0"
+      },
+      "derivation": [
+        "65000.00 > 60000.00 -> compulsory registration (true)",
+        "excess = 65000.00 - 60000.00 = 5000.00 (500000 cents)"
+      ]
+    },
+    {
+      "id": "NZ-LAW-03B-TURNOVER-55000",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S1",
+        "GST Act 1985 s 51(1)"
+      ],
+      "input": {
+        "amountNzd": "1150.00",
+        "mode": "extract_gst",
+        "annualTurnoverNzd": "55000.00",
+        "priorYearRitNzd": "8000.00",
+        "gstFrequency": "standard3",
+        "upliftMode": "standard5"
+      },
+      "expected": {
+        "gstRegMandatory": false,
+        "gstRegApproaching": true,
+        "gstRegRemainingMinor": "500000",
+        "gstRegExcessMinor": "0"
+      },
+      "derivation": [
+        "55000.00 <= 60000.00 -> optional (false)",
+        "55000.00 >= 50000.00 -> approaching (true), remaining = 500000 cents"
+      ]
+    },
+    {
+      "id": "NZ-LAW-03C-TURNOVER-60000-EXACT",
+      "kind": "boundary",
+      "origin": "independent-reference-formula",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S1",
+        "GST Act 1985 s 51(1)(a)"
+      ],
+      "input": {
+        "amountNzd": "1150.00",
+        "mode": "extract_gst",
+        "annualTurnoverNzd": "60000.00",
+        "priorYearRitNzd": "8000.00",
+        "gstFrequency": "standard3",
+        "upliftMode": "standard5"
+      },
+      "expected": {
+        "gstRegMandatory": false,
+        "gstRegExactAt60k": true,
+        "gstRegApproaching": true,
+        "gstRegRemainingMinor": "0",
+        "gstRegExcessMinor": "0",
+        "gstRegPctTenths": "1000"
+      },
+      "derivation": [
+        "GST Act 1985 s 51(1)(a): liability arises when supplies 'exceeded $60,000' (strictly > $60,000)",
+        "At exact 60000.00 -> gstRegMandatory = false, gstRegExactAt60k = true, remaining = 0, excess = 0"
+      ]
+    },
+    {
+      "id": "NZ-LAW-04-RIT-5000-EXACT",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S2",
+        "Income Tax Act 2007 Part RC"
+      ],
+      "input": {
+        "amountNzd": "1150.00",
+        "mode": "extract_gst",
+        "annualTurnoverNzd": "48000.00",
+        "priorYearRitNzd": "5000.00",
+        "gstFrequency": "standard3",
+        "upliftMode": "standard5"
+      },
+      "expected": {
+        "provRequired": false,
+        "provAnnualMinor": "0",
+        "provUpliftMinor": "0",
+        "provHeadroomMinor": "0",
+        "inst1Minor": "0",
+        "inst2Minor": "0",
+        "inst3Minor": "0"
+      },
+      "derivation": [
+        "5000.00 is NOT > 5000.00 -> provisional tax not required",
+        "All instalment amounts = 0 cents"
+      ]
+    },
+    {
+      "id": "NZ-LAW-05-RIT-10000-STD",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S2",
+        "Income Tax Act 2007 Part RC"
+      ],
+      "input": {
+        "amountNzd": "1150.00",
+        "mode": "extract_gst",
+        "annualTurnoverNzd": "48000.00",
+        "priorYearRitNzd": "10000.00",
+        "gstFrequency": "standard3",
+        "upliftMode": "standard5"
+      },
+      "expected": {
+        "provRequired": true,
+        "provAnnualMinor": "1050000",
+        "provUpliftMinor": "50000",
+        "instCount": "3",
+        "inst1Minor": "350000",
+        "inst2Minor": "350000",
+        "inst3Minor": "350000",
+        "instSumTotal": "1050000",
+        "safeHarbourEligible": true
+      },
+      "derivation": [
+        "10000.00 > 5000.00 -> required",
+        "standard 105% = round_half_up(1000000 * 105 / 100) = 1050000 cents (NZ$10,500.00)",
+        "3 equal instalments of 350000 cents (NZ$3,500.00)"
+      ]
+    },
+    {
+      "id": "NZ-HIST-FLOAT-1370-HALF-UP",
+      "kind": "historical-bug",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S1",
+        "Exact Decimal HALF_UP"
+      ],
+      "input": {
+        "amountNzd": "13.70",
+        "mode": "add_gst",
+        "annualTurnoverNzd": "48000.00",
+        "priorYearRitNzd": "8000.00",
+        "gstFrequency": "standard3",
+        "upliftMode": "standard5"
+      },
+      "expected": {
+        "exclMinor": "1370",
+        "gstMinor": "206",
+        "inclMinor": "1576"
+      },
+      "derivation": [
+        "1370 * 15 / 100 = 205.5 exact half cent",
+        "HALF_UP rounds 205.5 -> 206 cents (NZ$2.06); legacy IEEE-754 float erroneously produced 205 cents",
+        "incl = 1370 + 206 = 1576 cents (NZ$15.76)"
+      ]
+    },
+    {
+      "id": "NZ-HIST-PROV-500001-CENT-RECONCILE",
+      "kind": "historical-regression",
+      "origin": "historical-regression",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S2",
+        "HANDOFF phase6 wave4 NZ-GST-PROVISIONAL-P2-001"
+      ],
+      "input": {
+        "amountNzd": "1150.00",
+        "mode": "extract_gst",
+        "annualTurnoverNzd": "48000.00",
+        "priorYearRitNzd": "5000.01",
+        "gstFrequency": "standard3",
+        "upliftMode": "standard5"
+      },
+      "expected": {
+        "provRequired": true,
+        "provAnnualMinor": "525001",
+        "inst1Minor": "175000",
+        "inst2Minor": "175000",
+        "inst3Minor": "175001",
+        "instSumTotal": "525001"
+      },
+      "derivation": [
+        "500001 * 105 / 100 = 525001.05 -> HALF_UP = 525001 cents (NZ$5,250.01)",
+        "floor(525001 / 3) = 175000 cents; remainder 1 cent assigned to final instalment P3 = 175001",
+        "175000 + 175000 + 175001 = 525001 cents exact"
+      ]
+    },
+    {
+      "id": "NZ-PROV-6MO-8000",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S2",
+        "IRD 31 March Balance Date 6-monthly GST"
+      ],
+      "input": {
+        "amountNzd": "1150.00",
+        "mode": "extract_gst",
+        "annualTurnoverNzd": "48000.00",
+        "priorYearRitNzd": "8000.00",
+        "gstFrequency": "sixMonthly2",
+        "upliftMode": "standard5"
+      },
+      "expected": {
+        "provAnnualMinor": "840000",
+        "instCount": "2",
+        "inst1Minor": "420000",
+        "inst2Minor": "420000",
+        "inst3Minor": "0",
+        "instSumTotal": "840000"
+      },
+      "derivation": [
+        "800000 * 105 / 100 = 840000 cents",
+        "6-monthly GST: 2 instalments of 420000 cents (28 Oct & 7 May)"
+      ]
+    },
+    {
+      "id": "NZ-PROV-PRIOR2YR-60000-SAFE-HARBOUR",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "nz-2026-2027",
+      "sourceRefs": [
+        "LAW-SPEC S2",
+        "IRD UOMI Safe Harbour < $60,000 RIT"
+      ],
+      "input": {
+        "amountNzd": "1150.00",
+        "mode": "extract_gst",
+        "annualTurnoverNzd": "48000.00",
+        "priorYearRitNzd": "60000.00",
+        "gstFrequency": "standard3",
+        "upliftMode": "prior2yr10"
+      },
+      "expected": {
+        "provAnnualMinor": "6600000",
+        "upliftRatePct": "10",
+        "safeHarbourEligible": false,
+        "inst1Minor": "2200000",
+        "inst2Minor": "2200000",
+        "inst3Minor": "2200000"
+      },
+      "derivation": [
+        "6000000 * 110 / 100 = 6600000 cents (NZ$66,000.00)",
+        "60000.00 is NOT < 60000.00 -> safeHarbourEligible = false"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "NZ-GST-AMOUNT-001: Non-negative NZD with 2 decimals, dot decimal, comma grouping, max $100,000,000.00",
+      "digits": 2,
+      "decimal": ".",
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "10000000000",
+      "grouped": [
+        "1,150.00",
+        115000
+      ],
+      "extra": [
+        [
+          "13.70",
+          1370
+        ],
+        [
+          "1,23",
+          null
+        ],
+        [
+          "１１５０",
+          115000
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "100000000.01",
+          null
+        ],
+        [
+          "999999999999",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "gstAmountField": {
+        "basis": "NZ-GST-FIELD-001: Invalid GST amount retracts GST output and recovers cleanly",
+        "field": "amountNzd",
+        "outputId": "gstMinor",
+        "valid": [
+          "1150.00",
+          15000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-10",
+            null
+          ],
+          [
+            "100.123",
+            null
+          ],
+          [
+            "1,2,3",
+            null
+          ],
+          [
+            "100000000.01",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "1,150.00",
+            15000
+          ]
+        ]
+      },
+      "turnoverField": {
+        "basis": "NZ-TURNOVER-FIELD-001: Invalid 12m turnover retracts headroom and recovers cleanly",
+        "field": "annualTurnoverNzd",
+        "outputId": "gstRegRemainingMinor",
+        "valid": [
+          "48000.00",
+          1200000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-500",
+            null
+          ],
+          [
+            "500000.01",
+            null
+          ],
+          [
+            "48,000.00",
+            1200000
+          ]
+        ]
+      },
+      "ritField": {
+        "basis": "NZ-RIT-FIELD-001: Invalid prior year RIT retracts provisional tax and recovers cleanly",
+        "field": "priorYearRitNzd",
+        "outputId": "provAnnualMinor",
+        "valid": [
+          "8000.00",
+          840000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "500000.01",
+            null
+          ],
+          [
+            "10,000.00",
+            1050000
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "gstRegThreshold60k": {
+        "basis": "NZ-GST-S51-60K: GST Act 1985 s 51(1) strictly > $60,000.00",
+        "field": "annualTurnoverNzd",
+        "outputId": "gstRegMandatory",
+        "before": [
+          "59999.99",
+          false
+        ],
+        "at": [
+          "60000.00",
+          false
+        ],
+        "after": [
+          "60000.01",
+          true
+        ]
+      },
+      "gstNearThreshold50k": {
+        "basis": "NZ-GST-NEAR-50K: Approaching warning starts at >= $50,000.00",
+        "field": "annualTurnoverNzd",
+        "outputId": "gstRegApproaching",
+        "before": [
+          "49999.99",
+          false
+        ],
+        "at": [
+          "50000.00",
+          true
+        ],
+        "after": [
+          "50000.01",
+          true
+        ]
+      },
+      "provRitThreshold5k": {
+        "basis": "NZ-PROV-RIT-5K: Income Tax Act 2007 Part RC strictly > $5,000.00",
+        "field": "priorYearRitNzd",
+        "outputId": "provRequired",
+        "before": [
+          "4999.99",
+          false
+        ],
+        "at": [
+          "5000.00",
+          false
+        ],
+        "after": [
+          "5000.01",
+          true
+        ]
+      },
+      "provSafeHarbour60k": {
+        "basis": "NZ-PROV-SAFE-HARBOUR-60K: UOMI safe harbour strictly < $60,000.00 RIT",
+        "field": "priorYearRitNzd",
+        "outputId": "safeHarbourEligible",
+        "before": [
+          "59999.99",
+          true
+        ],
+        "at": [
+          "60000.00",
+          false
+        ],
+        "after": [
+          "60000.01",
+          false
+        ]
+      },
+      "gstAddHalfCent1370": {
+        "basis": "NZ-GST-FLOAT-FIX-1370: Exact HALF_UP rounds 13.70 * 0.15 = 2.055 to 2.06 (206 cents)",
+        "field": "amountNzd",
+        "outputId": "gstMinor",
+        "before": [
+          {
+            "mode": "add_gst",
+            "amountNzd": "13.69"
+          },
+          205
+        ],
+        "at": [
+          {
+            "mode": "add_gst",
+            "amountNzd": "13.70"
+          },
+          206
+        ],
+        "after": [
+          {
+            "mode": "add_gst",
+            "amountNzd": "13.71"
+          },
+          206
+        ]
+      }
+    }
+  }
+}

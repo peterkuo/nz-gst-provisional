@@ -53,14 +53,54 @@ test('NZ 15% GST 3/23 extraction, +15% addition and $60k registration threshold 
   assert.equal(neg.gst, 0);
   assert.equal(neg.excl, 0);
 
-  // $60,000 GST registration threshold boundaries
+  // $60,000 GST registration threshold boundaries (GST Act 1985 s 51(1): strictly > $60,000)
   assert.equal(calc.computeGstThreshold(49999.99).status, 'voluntary');
   assert.equal(calc.computeGstThreshold(50000).status, 'approaching');
   assert.equal(calc.computeGstThreshold(59999.99).status, 'approaching');
   assert.equal(calc.computeGstThreshold(59999.99).remaining, 0.01);
-  assert.equal(calc.computeGstThreshold(60000).status, 'compulsory');
+  assert.equal(calc.computeGstThreshold(60000).status, 'approaching');
+  assert.equal(calc.computeGstThreshold(60000).exactAtThreshold, true);
+  assert.equal(calc.computeGstThreshold(60000).mandatory, false);
   assert.equal(calc.computeGstThreshold(60000).excess, 0);
+  assert.equal(calc.computeGstThreshold(60000.01).status, 'compulsory');
+  assert.equal(calc.computeGstThreshold(60000.01).mandatory, true);
+  assert.equal(calc.computeGstThreshold(60000.01).excess, 0.01);
   assert.equal(calc.computeGstThreshold(75000).excess, 15000);
+
+  // Exact HALF_UP decimal fix vs legacy IEEE-754 float bug ($13.70 * 0.15 = 2.055 -> $2.06)
+  const fix1370 = calc.computeGst(13.70, 'exclToIncl');
+  assert.equal(fix1370.gst, 2.06);
+  assert.equal(fix1370.incl, 15.76);
+});
+
+test('LAW_META parity, reviewDue check, strict retraction and v1<->v2 state migration', () => {
+  const desc = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+  for (const k of ['region', 'jurisdiction', 'taxYear', 'effectiveFrom', 'effectiveTo', 'reviewDue', 'authority', 'officialUrl', 'timeZone']) {
+    assert.equal(calc.LAW_META[k], desc.LAW_META[k], 'LAW_META drift on ' + k);
+  }
+  assert.equal(calc.checkLawReviewDue(new Date('2027-01-01T00:00:00Z')).due, false);
+  assert.equal(calc.checkLawReviewDue(new Date('2027-04-02T00:00:00Z')).due, true);
+
+  // Strict invalid draft parsing & evaluation retraction
+  assert.equal(calc.parseMoneyDraft('-10', calc.GST_AMOUNT_MAX_CENTS).status, 'invalid');
+  assert.equal(calc.parseMoneyDraft('', calc.GST_AMOUNT_MAX_CENTS).status, 'missing');
+  assert.equal(calc.parseMoneyDraft('100000000.01', calc.GST_AMOUNT_MAX_CENTS).status, 'outOfRange');
+  assert.equal(calc.parseMoneyDraft('1,150.00', calc.GST_AMOUNT_MAX_CENTS).value, 115000n);
+  const badEval = calc.evaluateStrict({ amountNzd: '-5', mode: 'extract_gst', annualTurnoverNzd: '0', priorYearRitNzd: '0', gstFrequency: 'standard3', upliftMode: 'standard5' });
+  assert.equal(badEval.actionsAllowed, false);
+  assert.equal(badEval.errorField, 'amountNzd');
+  const staleYear = calc.evaluateStrict({ amountNzd: '100', mode: 'extract_gst', annualTurnoverNzd: '0', priorYearRitNzd: '0', gstFrequency: 'standard3', upliftMode: 'standard5' }, { evaluationDate: '2027-04-01' });
+  assert.equal(staleYear.actionsAllowed, false);
+
+  // v1 <-> v2 lossless projection & validation
+  const defaults = { tab: 'gst', gstDirection: 'inclToExcl', gstAmount: 1150, turnover12m: 48000, prevRit: 8000, gstFrequency: 'standard3', upliftMode: 'standard5' };
+  const fromV1 = calc.buildStateFromV1({ tab: 'prov', gstAmount: 2300, turnover12m: 62000, prevRit: 12000, gstFrequency: 'sixMonthly2', upliftMode: 'prior2yr10' }, defaults);
+  const v2 = { schemaVersion: 2, revision: 1, ...fromV1 };
+  assert.equal(calc.isValidV2State(v2), true);
+  assert.equal(calc.isValidV2State({ ...v2, schemaVersion: 99 }), false);
+  const proj = calc.projectV2ToV1(v2);
+  assert.equal(proj.lossless, true);
+  assert.deepEqual(proj.v1State, fromV1);
 });
 
 test('NZ IRD Provisional Tax $5k RIT threshold, +5%/+10% uplift and cent-exact instalments', () => {

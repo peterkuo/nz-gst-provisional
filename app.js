@@ -3,6 +3,7 @@
 const el = id => document.getElementById(id);
 const langStorageKey = 'nz-gst-provisional.language';
 const stateStorageKey = 'nz-gst-provisional.state';
+const stateV2StorageKey = 'nz-gst-provisional.state.v2';
 const language = el('language');
 const dialog = document.querySelector('dialog');
 const toast = el('toast');
@@ -20,18 +21,21 @@ const DEFAULT_STATE = Object.freeze({
 });
 
 let state = { ...DEFAULT_STATE };
+let drafts = {
+  gstAmount: String(DEFAULT_STATE.gstAmount),
+  turnover12m: String(DEFAULT_STATE.turnover12m),
+  prevRit: String(DEFAULT_STATE.prevRit)
+};
+let stateRevision = 0;
+let preserveForeignV2 = false;
 let undoSnapshot = null;
 let toastTimer = 0;
 
-const fmtNZD = new Intl.NumberFormat('en-NZ', {
-  style: 'currency',
-  currency: 'NZD',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-});
-
 function formatMoney(val) {
-  return fmtNZD.format(Number(val) || 0);
+  const minor = typeof val === 'bigint'
+    ? val
+    : Math.round((Number(val) || 0) * 100);
+  return formatMinorNZD(minor);
 }
 
 function showToast(message, options = {}) {
@@ -71,31 +75,81 @@ function hideToast() {
   }
 }
 
+function syncDraftsFromState() {
+  drafts = {
+    gstAmount: String(state.gstAmount),
+    turnover12m: String(state.turnover12m),
+    prevRit: String(state.prevRit)
+  };
+}
+
 function loadState() {
   try {
-    const raw = localStorage.getItem(stateStorageKey);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return;
-    if (parsed.tab === 'gst' || parsed.tab === 'prov') state.tab = parsed.tab;
-    if (parsed.gstDirection === 'inclToExcl' || parsed.gstDirection === 'exclToIncl') {
-      state.gstDirection = parsed.gstDirection;
+    const rawV2 = localStorage.getItem(stateV2StorageKey);
+    if (rawV2 !== null) {
+      let parsedV2;
+      try {
+        parsedV2 = JSON.parse(rawV2);
+      } catch {
+        preserveForeignV2 = true;
+        return;
+      }
+      if (typeof parsedV2?.schemaVersion === 'number' && parsedV2.schemaVersion > 2) {
+        preserveForeignV2 = true;
+        return;
+      }
+      if (isValidV2State(parsedV2)) {
+        state = {
+          tab: parsedV2.tab,
+          gstDirection: parsedV2.gstDirection,
+          gstAmount: parsedV2.gstAmount,
+          turnover12m: parsedV2.turnover12m,
+          prevRit: parsedV2.prevRit,
+          gstFrequency: parsedV2.gstFrequency,
+          upliftMode: parsedV2.upliftMode
+        };
+        stateRevision = parsedV2.revision;
+        syncDraftsFromState();
+        return;
+      }
+      // Preserve invalid v2 untouched rather than overwriting from legacy v1.
+      preserveForeignV2 = true;
+      return;
     }
-    if (Number.isFinite(Number(parsed.gstAmount))) state.gstAmount = clampMoney(parsed.gstAmount);
-    if (Number.isFinite(Number(parsed.turnover12m))) state.turnover12m = clampMoney(parsed.turnover12m, 500000);
-    if (Number.isFinite(Number(parsed.prevRit))) state.prevRit = clampMoney(parsed.prevRit, 500000);
-    if (parsed.gstFrequency === 'standard3' || parsed.gstFrequency === 'sixMonthly2') {
-      state.gstFrequency = parsed.gstFrequency;
-    }
-    if (parsed.upliftMode === 'standard5' || parsed.upliftMode === 'prior2yr10') {
-      state.upliftMode = parsed.upliftMode;
+
+    const rawV1 = localStorage.getItem(stateStorageKey);
+    if (!rawV1) return;
+    const parsedV1 = JSON.parse(rawV1);
+    if (!parsedV1 || typeof parsedV1 !== 'object') return;
+    state = buildStateFromV1(parsedV1, DEFAULT_STATE);
+    stateRevision = 0;
+    syncDraftsFromState();
+
+    // Non-destructive upgrade write & read-back verify (original v1 key stays untouched).
+    const candidate = { schemaVersion: 2, revision: stateRevision, ...state };
+    const serialized = JSON.stringify(candidate);
+    if (localStorage.getItem(stateV2StorageKey) === null) {
+      localStorage.setItem(stateV2StorageKey, serialized);
+      const readBack = localStorage.getItem(stateV2StorageKey);
+      if (readBack !== serialized) preserveForeignV2 = true;
     }
   } catch {}
 }
 
 function saveState() {
   try {
-    localStorage.setItem(stateStorageKey, JSON.stringify(state));
+    const projected = projectV2ToV1({ schemaVersion: 2, revision: stateRevision + 1, ...state });
+    if (projected.lossless) {
+      localStorage.setItem(stateStorageKey, JSON.stringify(projected.v1State));
+    }
+    if (!preserveForeignV2) {
+      stateRevision += 1;
+      localStorage.setItem(stateV2StorageKey, JSON.stringify({
+        schemaVersion: 2,
+        revision: stateRevision,
+        ...state
+      }));
+    }
   } catch {}
 }
 
@@ -111,6 +165,30 @@ function currentLang() {
 
 function fillTemplate(str, vars) {
   return String(str).replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
+}
+
+function fieldErrorMessage(parsed, isGstAmount, t) {
+  if (!parsed || parsed.status === 'ok') return '';
+  if (parsed.status === 'missing') return t.invalidMissing;
+  if (parsed.reason === 'negative-not-allowed') return t.invalidNegative;
+  if (parsed.status === 'outOfRange' || parsed.reason === 'below-min' || parsed.reason === 'above-max') {
+    return isGstAmount ? t.invalidOutOfRangeGst : t.invalidOutOfRangeCap;
+  }
+  return t.invalidFormat;
+}
+
+function setFieldError(inputId, errorId, message) {
+  const input = el(inputId);
+  const errNode = el(errorId);
+  if (message) {
+    input.setAttribute('aria-invalid', 'true');
+    errNode.textContent = message;
+    errNode.hidden = false;
+  } else {
+    input.removeAttribute('aria-invalid');
+    errNode.textContent = '';
+    errNode.hidden = true;
+  }
 }
 
 function translate() {
@@ -142,18 +220,40 @@ function renderSvgChart(provResult) {
   const padR = 76;
   const chartW = W - padL - padR;
 
+  const ns = 'http://www.w3.org/2000/svg';
+  const makeSvg = (tag, attrs = {}, text) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  svg.replaceChildren();
+
+  if (!provResult) {
+    svg.append(
+      makeSvg('rect', { x: padL, y: 66, width: chartW, height: 32, rx: 6, fill: '#ebe8dd' }),
+      makeSvg('text', {
+        x: W / 2, y: 86, 'text-anchor': 'middle',
+        fill: '#56635b', 'font-size': 12.5, 'font-weight': 600
+      }, 'Enter a valid prior year RIT ($0 – $500,000)')
+    );
+    return;
+  }
+
   const items = [];
   items.push({
     label: 'Prior RIT',
     sub: provResult.required ? '> $5k' : '≤ $5k',
-    value: provResult.rit,
+    value: provResult.ritMinor,
+    valueNum: provResult.rit,
     color: provResult.required ? '#275342' : '#7b877f'
   });
   for (const inst of provResult.instalments) {
     items.push({
       label: `P${inst.index} · ${inst.date}`,
       sub: inst.cumulativePct,
-      value: inst.amount,
+      value: inst.amountMinor,
+      valueNum: inst.amount,
       color: provResult.required ? '#3b735d' : '#c6c3b6'
     });
   }
@@ -164,16 +264,6 @@ function renderSvgChart(provResult) {
   const gapY = items.length === 3 ? 12 : 8;
   const startY = 24;
 
-  const ns = 'http://www.w3.org/2000/svg';
-  const makeSvg = (tag, attrs = {}, text) => {
-    const node = document.createElementNS(ns, tag);
-    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
-  svg.replaceChildren();
-
-  // $5,000 RIT threshold vertical reference line
   const threshX = scaleX(provResult.threshold);
   svg.append(
     makeSvg('line', {
@@ -188,7 +278,7 @@ function renderSvgChart(provResult) {
 
   items.forEach((item, idx) => {
     const y = startY + idx * (rowH + gapY);
-    const barW = Math.max(2, scaleX(item.value) - padL);
+    const barW = Math.max(2, scaleX(item.valueNum) - padL);
     svg.append(
       makeSvg('text', {
         x: padL - 8, y: y + rowH / 2 + 4,
@@ -205,13 +295,26 @@ function renderSvgChart(provResult) {
       makeSvg('text', {
         x: padL + chartW + 8, y: y + rowH / 2 + 4,
         fill: '#222d26', 'font-size': 11.5, 'font-weight': 700
-      }, formatMoney(item.value))
+      }, formatMinorNZD(item.value))
     );
   });
 }
 
 function render() {
   const t = messages[currentLang()];
+
+  // Law reviewDue notice (stays open for calculations per R130/R196).
+  const reviewNotice = checkLawReviewDue();
+  const banner = el('lawReviewBanner');
+  if (banner) {
+    if (reviewNotice.due) {
+      banner.textContent = fillTemplate(t.reviewDueNotice, { due: LAW_META.reviewDue });
+      banner.hidden = false;
+    } else {
+      banner.textContent = '';
+      banner.hidden = true;
+    }
+  }
 
   // Tabs
   const isGst = state.tab === 'gst';
@@ -220,114 +323,179 @@ function render() {
   el('panelGst').hidden = !isGst;
   el('panelProv').hidden = isGst;
 
-  // GST calculation
-  const gst = computeGst(state.gstAmount, state.gstDirection);
-  const inclMode = gst.direction === 'inclToExcl';
+  // Validate drafts strictly via calculator-kit parser (no silent coercion to $0).
+  const gstParsed = parseMoneyDraft(drafts.gstAmount, GST_AMOUNT_MAX_CENTS);
+  const turnParsed = parseMoneyDraft(drafts.turnover12m, TURNOVER_MAX_CENTS);
+  const ritParsed = parseMoneyDraft(drafts.prevRit, RIT_MAX_CENTS);
+
+  const gstErr = fieldErrorMessage(gstParsed, true, t);
+  const turnErr = fieldErrorMessage(turnParsed, false, t);
+  const ritErr = fieldErrorMessage(ritParsed, false, t);
+
+  setFieldError('gstAmount', 'gstAmountError', gstErr);
+  setFieldError('turnoverInput', 'turnoverError', turnErr);
+  setFieldError('ritInput', 'ritError', ritErr);
+
+  // Direction buttons & active input sync
+  const inclMode = state.gstDirection !== 'exclToIncl';
   el('gstHeroLabel').textContent = inclMode ? t.gstHeroLabelIncl : t.gstHeroLabelExcl;
   el('gstModePill').textContent = inclMode ? t.gstPillIncl : t.gstPillExcl;
-  el('gstHeroValue').textContent = formatMoney(inclMode ? gst.gst : gst.incl);
-  el('gstSubMetric').textContent = inclMode
-    ? fillTemplate(t.gstSubIncl, { excl: formatMoney(gst.excl) })
-    : fillTemplate(t.gstSubExcl, { gst: formatMoney(gst.gst) });
-  el('bdExcl').textContent = formatMoney(gst.excl);
-  el('bdGst').textContent = formatMoney(gst.gst);
-  el('bdIncl').textContent = formatMoney(gst.incl);
-
   el('dirInclToExcl').setAttribute('aria-pressed', String(inclMode));
   el('dirExclToIncl').setAttribute('aria-pressed', String(!inclMode));
+
   if (document.activeElement !== el('gstAmount')) {
-    el('gstAmount').value = String(state.gstAmount);
+    el('gstAmount').value = drafts.gstAmount;
   }
   for (const btn of document.querySelectorAll('.preset-gst')) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.val) === state.gstAmount));
+    btn.setAttribute('aria-pressed', String(gstParsed.status === 'ok' && Number(btn.dataset.val) * 100 === Number(gstParsed.value)));
   }
 
-  // $60k registration threshold
-  const reg = computeGstThreshold(state.turnover12m);
-  const regStatusCode = reg.status === 'compulsory' ? 'over' : reg.status === 'approaching' ? 'near' : 'safe';
-  const regStatusLabel = reg.status === 'compulsory'
-    ? t.regStatusCompulsory
-    : reg.status === 'approaching' ? t.regStatusApproaching : t.regStatusVoluntary;
-  const regPill = el('regStatusPill');
-  regPill.dataset.status = regStatusCode;
-  regPill.textContent = regStatusLabel;
+  if (gstParsed.status === 'ok') {
+    const gstEval = evaluateStrict({
+      amountNzd: drafts.gstAmount.trim().replaceAll(',', ''),
+      mode: inclMode ? 'extract_gst' : 'add_gst',
+      annualTurnoverNzd: '0.00',
+      priorYearRitNzd: '0.00',
+      gstFrequency: state.gstFrequency,
+      upliftMode: state.upliftMode
+    });
+    const out = gstEval.snapshot.outputs;
+    el('gstHeroValue').textContent = formatMinorNZD(inclMode ? out.gstMinor : out.inclMinor);
+    el('gstSubMetric').textContent = inclMode
+      ? fillTemplate(t.gstSubIncl, { excl: formatMinorNZD(out.exclMinor) })
+      : fillTemplate(t.gstSubExcl, { gst: formatMinorNZD(out.gstMinor) });
+    el('bdExcl').textContent = formatMinorNZD(out.exclMinor);
+    el('bdGst').textContent = formatMinorNZD(out.gstMinor);
+    el('bdIncl').textContent = formatMinorNZD(out.inclMinor);
+  } else {
+    el('gstHeroValue').textContent = '—';
+    el('gstSubMetric').textContent = gstErr;
+    el('bdExcl').textContent = '—';
+    el('bdGst').textContent = '—';
+    el('bdIncl').textContent = '—';
+  }
 
-  const bar = el('regBarFill');
-  bar.dataset.status = regStatusCode;
-  bar.style.width = `${Math.round(reg.barRatio * 100)}%`;
-
+  // $60k registration threshold (GST Act 1985 s 51(1): strictly > $60,000)
   if (document.activeElement !== el('turnoverInput')) {
-    el('turnoverInput').value = String(state.turnover12m);
+    el('turnoverInput').value = drafts.turnover12m;
   }
-  el('turnoverRange').value = String(Math.min(120000, state.turnover12m));
-  el('regSummaryText').textContent = reg.status === 'compulsory'
-    ? fillTemplate(t.regSummaryOver, { over: formatMoney(reg.excess), pct: reg.pct })
-    : reg.status === 'approaching'
-      ? fillTemplate(t.regSummaryNear, { rem: formatMoney(reg.remaining), pct: reg.pct })
-      : fillTemplate(t.regSummaryUnder, { rem: formatMoney(reg.remaining), pct: reg.pct });
+  const regPill = el('regStatusPill');
+  const bar = el('regBarFill');
+  if (turnParsed.status === 'ok') {
+    const regEval = evaluateStrict({
+      amountNzd: '0.00',
+      mode: 'extract_gst',
+      annualTurnoverNzd: drafts.turnover12m.trim().replaceAll(',', ''),
+      priorYearRitNzd: '0.00',
+      gstFrequency: state.gstFrequency,
+      upliftMode: state.upliftMode
+    });
+    const out = regEval.snapshot.outputs;
+    const regStatusCode = out.gstRegMandatory ? 'over' : out.gstRegApproaching ? 'near' : 'safe';
+    const regStatusLabel = out.gstRegMandatory
+      ? t.regStatusCompulsory
+      : out.gstRegApproaching ? t.regStatusApproaching : t.regStatusVoluntary;
+    const pct = Number(out.gstRegPctTenths) / 10;
+    regPill.dataset.status = regStatusCode;
+    regPill.textContent = regStatusLabel;
+    bar.dataset.status = regStatusCode;
+    bar.style.width = `${Number(out.gstRegBarPct)}%`;
+    el('turnoverRange').value = String(Math.min(120000, Number(turnParsed.value) / 100));
+    el('regSummaryText').textContent = out.gstRegMandatory
+      ? fillTemplate(t.regSummaryOver, { over: formatMinorNZD(out.gstRegExcessMinor), pct })
+      : out.gstRegExactAt60k
+        ? t.regSummaryExact60k
+        : out.gstRegApproaching
+          ? fillTemplate(t.regSummaryNear, { rem: formatMinorNZD(out.gstRegRemainingMinor), pct })
+          : fillTemplate(t.regSummaryUnder, { rem: formatMinorNZD(out.gstRegRemainingMinor), pct });
+  } else {
+    regPill.dataset.status = 'over';
+    regPill.textContent = t.invalidStatus;
+    bar.dataset.status = 'safe';
+    bar.style.width = '0%';
+    el('regSummaryText').textContent = '—';
+  }
+  el('copyGstSummary').disabled = gstParsed.status !== 'ok' || turnParsed.status !== 'ok';
 
   // Provisional Tax
-  const prov = computeProvisionalTax({
-    prevRit: state.prevRit,
-    upliftMode: state.upliftMode,
-    gstFrequency: state.gstFrequency
-  });
-  const upliftPctText = prov.upliftMode === 'prior2yr10' ? '+10%' : '+5%';
-  el('provHeroLabel').textContent = prov.required
-    ? fillTemplate(t.provHeroLabel, { uplift: upliftPctText })
-    : t.provHeroExemptLabel;
-  const provPill = el('provStatusPill');
-  provPill.dataset.status = prov.required ? 'near' : 'safe';
-  provPill.textContent = prov.required ? t.provStatusRequired : t.provStatusExempt;
-
-  el('provHeroValue').textContent = formatMoney(prov.totalProv);
-  el('provSubMetric').textContent = prov.required
-    ? fillTemplate(t.provSubRequired, { count: prov.instalmentCount, each: formatMoney(prov.perInstalment) })
-    : t.provSubExempt;
-
-  el('bdRit').textContent = formatMoney(prov.rit);
-  el('bdUplift').textContent = formatMoney(prov.upliftAmount);
-  el('bdPerInst').textContent = formatMoney(prov.perInstalment);
-
   if (document.activeElement !== el('ritInput')) {
-    el('ritInput').value = String(state.prevRit);
+    el('ritInput').value = drafts.prevRit;
   }
-  el('ritRange').value = String(Math.min(80000, state.prevRit));
   for (const btn of document.querySelectorAll('.preset-rit')) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.val) === state.prevRit));
+    btn.setAttribute('aria-pressed', String(ritParsed.status === 'ok' && Number(btn.dataset.val) * 100 === Number(ritParsed.value)));
   }
-
   el('freqStandard3').setAttribute('aria-pressed', String(state.gstFrequency === 'standard3'));
   el('freqSixMo2').setAttribute('aria-pressed', String(state.gstFrequency === 'sixMonthly2'));
   el('upliftStd5').setAttribute('aria-pressed', String(state.upliftMode === 'standard5'));
   el('upliftPrior10').setAttribute('aria-pressed', String(state.upliftMode === 'prior2yr10'));
 
+  const provPill = el('provStatusPill');
   const list = el('instalmentList');
   list.replaceChildren();
-  for (const inst of prov.instalments) {
-    const li = document.createElement('li');
-    li.className = 'inst-item';
-    const left = document.createElement('div');
-    left.className = 'inst-date';
-    const dateStrong = document.createElement('strong');
-    dateStrong.textContent = `P${inst.index} · ${inst.date}`;
-    const pctSmall = document.createElement('small');
-    pctSmall.className = 'num';
-    pctSmall.textContent = `(${inst.cumulativePct} cumulative)`;
-    left.append(dateStrong, pctSmall);
-    const amt = document.createElement('strong');
-    amt.className = 'num';
-    amt.dir = 'ltr';
-    amt.textContent = formatMoney(inst.amount);
-    li.append(left, amt);
-    list.append(li);
+
+  if (ritParsed.status === 'ok') {
+    const prov = computeProvisionalTax({
+      prevRit: Number(ritParsed.value) / 100,
+      upliftMode: state.upliftMode,
+      gstFrequency: state.gstFrequency
+    });
+    el('ritRange').value = String(Math.min(80000, prov.rit));
+    const upliftPctText = prov.upliftMode === 'prior2yr10' ? '+10%' : '+5%';
+    el('provHeroLabel').textContent = prov.required
+      ? fillTemplate(t.provHeroLabel, { uplift: upliftPctText })
+      : t.provHeroExemptLabel;
+    provPill.dataset.status = prov.required ? 'near' : 'safe';
+    provPill.textContent = prov.required ? t.provStatusRequired : t.provStatusExempt;
+
+    el('provHeroValue').textContent = formatMinorNZD(prov.totalProvMinor);
+    const unequal = prov.instalments.some(item => item.amountMinor !== prov.perInstalmentMinor);
+    const schedule = prov.instalments.map(item => formatMinorNZD(item.amountMinor)).join(' + ');
+    el('provSubMetric').textContent = prov.required
+      ? unequal ? schedule : fillTemplate(t.provSubRequired, { count: prov.instalmentCount, each: formatMinorNZD(prov.perInstalmentMinor) })
+      : t.provSubExempt;
+
+    el('bdRit').textContent = formatMinorNZD(prov.ritMinor);
+    el('bdUplift').textContent = formatMinorNZD(prov.upliftAmountMinor);
+    el('bdPerInst').textContent = unequal ? schedule : formatMinorNZD(prov.perInstalmentMinor);
+
+    for (const inst of prov.instalments) {
+      const li = document.createElement('li');
+      li.className = 'inst-item';
+      const left = document.createElement('div');
+      left.className = 'inst-date';
+      const dateStrong = document.createElement('strong');
+      dateStrong.textContent = `P${inst.index} · ${inst.date}`;
+      const pctSmall = document.createElement('small');
+      pctSmall.className = 'num';
+      pctSmall.textContent = `(${inst.cumulativePct} cumulative)`;
+      left.append(dateStrong, pctSmall);
+      const amt = document.createElement('strong');
+      amt.className = 'num';
+      amt.dir = 'ltr';
+      amt.textContent = formatMinorNZD(inst.amountMinor);
+      li.append(left, amt);
+      list.append(li);
+    }
+
+    el('safeHarbourNote').textContent = !prov.required
+      ? fillTemplate(t.scheduleExemptNote, { headroom: formatMinorNZD(prov.headroomTo5kMinor) })
+      : prov.safeHarbourEligible ? t.safeHarbourEligible : t.safeHarbourAbove;
+
+    renderSvgChart(prov);
+    el('copyProvSummary').disabled = false;
+  } else {
+    el('provHeroLabel').textContent = t.invalidStatus;
+    provPill.dataset.status = 'over';
+    provPill.textContent = t.invalidStatus;
+    el('provHeroValue').textContent = '—';
+    el('provSubMetric').textContent = ritErr;
+    el('bdRit').textContent = '—';
+    el('bdUplift').textContent = '—';
+    el('bdPerInst').textContent = '—';
+    el('safeHarbourNote').textContent = '—';
+    renderSvgChart(null);
+    el('copyProvSummary').disabled = true;
   }
-
-  el('safeHarbourNote').textContent = !prov.required
-    ? fillTemplate(t.scheduleExemptNote, { headroom: formatMoney(prov.headroomTo5k) })
-    : prov.safeHarbourEligible ? t.safeHarbourEligible : t.safeHarbourAbove;
-
-  renderSvgChart(prov);
 }
 
 async function copyText(text, successMsg, failMsg) {
@@ -352,6 +520,17 @@ async function copyText(text, successMsg, failMsg) {
   } catch {
     showToast(failMsg);
   }
+}
+
+function applyValidNumericStep(fieldKey, inputId, deltaMajor, maxMajor, maxCents) {
+  const parsed = parseMoneyDraft(drafts[fieldKey], maxCents);
+  const current = parsed.status === 'ok' ? Number(parsed.value) / 100 : 0;
+  const next = clampMoney(current + deltaMajor, maxMajor);
+  state[fieldKey] = next;
+  drafts[fieldKey] = String(next);
+  el(inputId).value = drafts[fieldKey];
+  saveState();
+  render();
 }
 
 function wireEvents() {
@@ -399,76 +578,67 @@ function wireEvents() {
   el('dirInclToExcl').onclick = () => { state.gstDirection = 'inclToExcl'; saveState(); render(); };
   el('dirExclToIncl').onclick = () => { state.gstDirection = 'exclToIncl'; saveState(); render(); };
 
-  el('gstAmountDown').onclick = () => {
-    state.gstAmount = clampMoney(state.gstAmount - 100);
-    saveState();
-    render();
-  };
-  el('gstAmountUp').onclick = () => {
-    state.gstAmount = clampMoney(state.gstAmount + 100);
-    saveState();
-    render();
-  };
+  el('gstAmountDown').onclick = () => applyValidNumericStep('gstAmount', 'gstAmount', -100, 100000000, GST_AMOUNT_MAX_CENTS);
+  el('gstAmountUp').onclick = () => applyValidNumericStep('gstAmount', 'gstAmount', 100, 100000000, GST_AMOUNT_MAX_CENTS);
   el('gstAmount').oninput = () => {
-    const val = el('gstAmount').value.trim();
-    state.gstAmount = val === '' ? 0 : clampMoney(val);
-    saveState();
+    drafts.gstAmount = el('gstAmount').value;
+    const parsed = parseMoneyDraft(drafts.gstAmount, GST_AMOUNT_MAX_CENTS);
+    if (parsed.status === 'ok') {
+      state.gstAmount = Number(parsed.value) / 100;
+      saveState();
+    }
     render();
   };
   el('gstAmount').onblur = () => render();
 
   for (const btn of document.querySelectorAll('.preset-gst')) {
     btn.onclick = () => {
-      state.gstAmount = clampMoney(btn.dataset.val);
+      state.gstAmount = clampMoney(btn.dataset.val, 100000000);
+      drafts.gstAmount = String(state.gstAmount);
+      el('gstAmount').value = drafts.gstAmount;
       saveState();
       render();
     };
   }
 
   // Turnover $60k controls
-  el('turnoverDown').onclick = () => {
-    state.turnover12m = clampMoney(state.turnover12m - 5000, 500000);
-    saveState();
-    render();
-  };
-  el('turnoverUp').onclick = () => {
-    state.turnover12m = clampMoney(state.turnover12m + 5000, 500000);
-    saveState();
-    render();
-  };
+  el('turnoverDown').onclick = () => applyValidNumericStep('turnover12m', 'turnoverInput', -5000, 500000, TURNOVER_MAX_CENTS);
+  el('turnoverUp').onclick = () => applyValidNumericStep('turnover12m', 'turnoverInput', 5000, 500000, TURNOVER_MAX_CENTS);
   el('turnoverInput').oninput = () => {
-    const val = el('turnoverInput').value.trim();
-    state.turnover12m = val === '' ? 0 : clampMoney(val, 500000);
-    saveState();
+    drafts.turnover12m = el('turnoverInput').value;
+    const parsed = parseMoneyDraft(drafts.turnover12m, TURNOVER_MAX_CENTS);
+    if (parsed.status === 'ok') {
+      state.turnover12m = Number(parsed.value) / 100;
+      saveState();
+    }
     render();
   };
   el('turnoverInput').onblur = () => render();
   el('turnoverRange').oninput = () => {
     state.turnover12m = clampMoney(el('turnoverRange').value, 500000);
+    drafts.turnover12m = String(state.turnover12m);
+    el('turnoverInput').value = drafts.turnover12m;
     saveState();
     render();
   };
 
   // Provisional Tax controls
-  el('ritDown').onclick = () => {
-    state.prevRit = clampMoney(state.prevRit - 500, 500000);
-    saveState();
-    render();
-  };
-  el('ritUp').onclick = () => {
-    state.prevRit = clampMoney(state.prevRit + 500, 500000);
-    saveState();
-    render();
-  };
+  el('ritDown').onclick = () => applyValidNumericStep('prevRit', 'ritInput', -500, 500000, RIT_MAX_CENTS);
+  el('ritUp').onclick = () => applyValidNumericStep('prevRit', 'ritInput', 500, 500000, RIT_MAX_CENTS);
   el('ritInput').oninput = () => {
-    const val = el('ritInput').value.trim();
-    state.prevRit = val === '' ? 0 : clampMoney(val, 500000);
-    saveState();
+    drafts.prevRit = el('ritInput').value;
+    const parsed = parseMoneyDraft(drafts.prevRit, RIT_MAX_CENTS);
+    if (parsed.status === 'ok') {
+      state.prevRit = Number(parsed.value) / 100;
+      saveState();
+    }
     render();
   };
   el('ritInput').onblur = () => render();
   el('ritRange').oninput = () => {
     state.prevRit = clampMoney(el('ritRange').value, 500000);
+    drafts.prevRit = String(state.prevRit);
+    el('ritInput').value = drafts.prevRit;
     saveState();
     render();
   };
@@ -476,6 +646,8 @@ function wireEvents() {
   for (const btn of document.querySelectorAll('.preset-rit')) {
     btn.onclick = () => {
       state.prevRit = clampMoney(btn.dataset.val, 500000);
+      drafts.prevRit = String(state.prevRit);
+      el('ritInput').value = drafts.prevRit;
       saveState();
       render();
     };
@@ -488,37 +660,42 @@ function wireEvents() {
 
   // Copy & Reset
   el('copyGstSummary').onclick = () => {
+    const gstParsed = parseMoneyDraft(drafts.gstAmount, GST_AMOUNT_MAX_CENTS);
+    const turnParsed = parseMoneyDraft(drafts.turnover12m, TURNOVER_MAX_CENTS);
+    if (gstParsed.status !== 'ok' || turnParsed.status !== 'ok') return;
     const t = messages[currentLang()];
-    const gst = computeGst(state.gstAmount, state.gstDirection);
-    const reg = computeGstThreshold(state.turnover12m);
+    const gst = computeGst(Number(gstParsed.value) / 100, state.gstDirection);
+    const reg = computeGstThreshold(Number(turnParsed.value) / 100);
     const regLabel = reg.status === 'compulsory'
       ? t.regStatusCompulsory
       : reg.status === 'approaching' ? t.regStatusApproaching : t.regStatusVoluntary;
     const msg = fillTemplate(t.gstSummaryTemplate, {
       dir: gst.direction === 'inclToExcl' ? t.dirInclToExcl : t.dirExclToIncl,
-      excl: formatMoney(gst.excl),
-      gst: formatMoney(gst.gst),
-      incl: formatMoney(gst.incl),
-      turnover: formatMoney(reg.turnover),
+      excl: formatMinorNZD(gst.exclMinor),
+      gst: formatMinorNZD(gst.gstMinor),
+      incl: formatMinorNZD(gst.inclMinor),
+      turnover: formatMinorNZD(reg.turnoverMinor),
       regStatus: regLabel
     });
     copyText(msg, t.copied, t.copyFallback);
   };
 
   el('copyProvSummary').onclick = () => {
+    const ritParsed = parseMoneyDraft(drafts.prevRit, RIT_MAX_CENTS);
+    if (ritParsed.status !== 'ok') return;
     const t = messages[currentLang()];
     const prov = computeProvisionalTax({
-      prevRit: state.prevRit,
+      prevRit: Number(ritParsed.value) / 100,
       upliftMode: state.upliftMode,
       gstFrequency: state.gstFrequency
     });
     const schedule = prov.required
-      ? prov.instalments.map(i => `${i.date}: ${formatMoney(i.amount)}`).join(' | ')
+      ? prov.instalments.map(i => `${i.date}: ${formatMinorNZD(i.amountMinor)}`).join(' | ')
       : t.provStatusExempt;
     const msg = fillTemplate(t.provSummaryTemplate, {
       uplift: prov.upliftMode === 'prior2yr10' ? '+10%' : '+5%',
-      rit: formatMoney(prov.rit),
-      total: formatMoney(prov.totalProv),
+      rit: formatMinorNZD(prov.ritMinor),
+      total: formatMinorNZD(prov.totalProvMinor),
       freq: prov.gstFrequency === 'sixMonthly2' ? '2x (6-mo GST)' : '3x (Standard)',
       schedule
     });
@@ -527,16 +704,18 @@ function wireEvents() {
 
   const resetAll = () => {
     const t = messages[currentLang()];
-    undoSnapshot = { ...state };
+    undoSnapshot = { state: { ...state }, drafts: { ...drafts } };
     const keepTab = state.tab;
     state = { ...DEFAULT_STATE, tab: keepTab };
+    syncDraftsFromState();
     saveState();
     render();
     showToast(t.resetDone, {
       durationMs: 4200,
       onUndo: () => {
         if (!undoSnapshot) return;
-        state = { ...undoSnapshot };
+        state = { ...undoSnapshot.state };
+        drafts = { ...undoSnapshot.drafts };
         undoSnapshot = null;
         saveState();
         render();

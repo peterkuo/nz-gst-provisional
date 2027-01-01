@@ -55,3 +55,26 @@ node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs nz-gst-provisional
 - **公關佇列**：已透過 `publish-app.mjs nz-gst-provisional --sync --queue` 投遞至 `webApps` 待合批收錄。
 
 - 2026-12-27 (v002): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
+
+## v003 本機候選
+
+phase6 wave4 NZ-GST-PROVISIONAL-P2-001 三期摘要少計尾差 local_candidate。Chrome 與離線版原例、邊界及恢復紀錄見 _codex-review/lifecycle-20261229/phase6/wave4/T4/nz-gst-provisional.json。未提交、發布或獨立驗收。
+
+## 本機交接
+
+phase9 T4 v003 本機靜態增量。0 錯誤、10 警告 → 0 錯誤、2 警告。LAW_META、複核期限缺完整適用起訖、原始複核日及官方依據，兩項保留待查。 Chrome 桌機與手機尺寸、網頁與離線證據見 _codex-review/lifecycle-20261229/phase9/T4/nz-gst-provisional.json。未提交、發布或獨立驗收。
+
+## v003 A 軌 `calculator-kit v1.1.0` 同位取代紀錄（2027-01-01）
+- **法規與 R0 狀態**：`docs/LAW-SPEC.md` 已通過 `check-law-spec.mjs --require-r0-verified`（`R0-VERIFIED`，2026-04-01 至 2027-03-31，`reviewDue: 2027-04-01`，時區 `Pacific/Auckland`）。
+- **核心換代**：以 `webapp-kit/tools/calculator-kit`（`engineVersion: 1.1.0` / `compilerVersion: 1.1.0`）編譯並寫入 16 項單倉自足產物（`calc-kit.js`、`calc-descriptor.js`、`tools/calculator-kit/*`、`tools/oracles/index.json`、`tools/batch-profile.json`、`tools/batch-probes.mjs`）；`calc.js` 改為薄配接層，並保留 `tools/legacy-calc-baseline.cjs` 與 `tools/differential.test.mjs` 供永久三方回歸。
+- **Parity Matrix 摘要（零功能閹割）**：
+  - `corrected`｜`exclToIncl` 15% GST 與 Provisional Tax `+5%/+10%` 改用 BigInt 精確 `HALF_UP`，消除舊版 IEEE-754 浮點誤差（如 `$13.70 × 15%` 舊版 `$2.05` → 修正為 `$2.06`；1,200 組對拍抓出 25 組 `legacyBugsFixed`：`gstFloatHalfUp: 26`, `gstReg60kExact: 11`, `provFloatHalfUp: 3`）。
+  - `corrected`｜`$60,000` 12 個月註冊門檻依 Goods and Services Tax Act 1985 s 51(1)（「exceeded $60,000」）與 `LAW-SPEC.md` 改為嚴格 `> $60,000`；`$60,000.00` 整顯示 `Approaching $60k` 及專屬說明文案，`$60,000.01` 起轉 `Compulsory (> $60k)`。
+  - `preserved`｜`3/23` 含稅拆稅、`$5,000` RIT 門檻、Standard `+5%` / Prior-2yr `+10%`、31 Mar 會計年度分期（3 期 `28 Aug / 15 Jan / 7 May`、6 月制 2 期 `28 Oct / 7 May`）尾差歸最後一期與不等額摘要（`P1 + P2 + P3`）、`< $60k` UOMI safe harbour、雙頁籤、SVG 圖表、Reset+Undo、雙導流與 `data-region="NZ"`。
+  - `improved`｜嚴格輸入驗證與 R214/R230 撤回（空值／負數／超限／非法字串撤回結果為 `—`、停用 Copy、顯示欄位錯誤）、`LAW_META` + `checkLawReviewDue` 低調逾期黃條（R130/R196）、手機頂列 `hdrH=44px` 與 `#undoBtn` `44×44px` 觸控熱區、`nz-gst-provisional.state` ↔ `.state.v2` 非破壞式雙向無損遷移與回退。
+- **驗收結果（全綠）**：
+  - `node tools/prepare-preview.mjs`：`Preview v003`（`offline.html` 重建一致）
+  - `node --test tools/verify.mjs tools/differential.test.mjs`：**25/25 PASS**（含 1,200 組三方對拍、突變測試 4/4 攔截、雙向遷移回退演練）
+  - `node tools/verify-calc-app.mjs nz-gst-provisional --require-law-spec --smoke`：**PASS**（11 Oracles、9 R230 probes、`stability-lint --strict` **0 error / 0 warn**、`stability-smoke` **8/8**）
+  - 無頭 Chromium 實機截圖與互動 E2E（桌機 `1280×800`、手機 `390×844`、`file://offline.html`、真機 v1→v2 遷移、`-50` 撤回與恢復、`$13.70`→`$2.06`、`$60,000` 邊界、`$5,000.01` 不等額摘要）：**PASS**（`hdrH=44px`、0 溢位、0 小控制項、0 runtime error）；評審團 2.1 自評 **95/100（0 P0 / 0 P1）**。
+- **後續注意**：`docs/LAW-SPEC.md` 目前在 `reviewDue: 2027-04-01` 前無須調整；到期後 UI 自動顯示低調提醒黃條並維持開放試算。

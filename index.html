@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-region="NZ" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
@@ -39,10 +41,11 @@
         </span>
       </div>
       <div class="top-actions">
-        <select id="language" aria-label="Language"></select>
         <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
+
+    <div id="lawReviewBanner" class="review-banner" role="status" hidden></div>
 
     <nav class="mode-tabs" role="tablist" aria-label="Calculator mode">
       <button id="tabGst" type="button" role="tab" aria-selected="true" aria-controls="panelGst" data-text="tabGst">15% GST &amp; $60k</button>
@@ -88,9 +91,10 @@
           <label for="gstAmount" class="label" data-text="gstAmountLabel">Amount (NZD)</label>
           <div class="stepper">
             <button id="gstAmountDown" type="button" aria-label="−100">−100</button>
-            <input id="gstAmount" type="number" inputmode="decimal" min="0" max="100000000" step="10" value="1150">
+            <input id="gstAmount" class="money-input" type="text" inputmode="decimal" autocomplete="off" value="1150" aria-describedby="gstAmountError">
             <button id="gstAmountUp" type="button" aria-label="+100">+100</button>
           </div>
+          <p id="gstAmountError" class="field-error" role="alert" hidden></p>
           <div class="preset-row" role="group" aria-label="Quick amounts">
             <button type="button" class="pill-sm preset-gst" data-val="115">$115</button>
             <button type="button" class="pill-sm preset-gst" data-val="500">$500</button>
@@ -103,16 +107,17 @@
       <section class="card threshold-card">
         <div class="hero-head">
           <span class="label" data-text="regHeading">12-Month Turnover &amp; $60k Threshold</span>
-          <span id="regStatusPill" class="status-pill" data-status="safe">Voluntary (&lt; $60k)</span>
+          <span id="regStatusPill" class="status-pill" data-status="safe">Voluntary (≤ $60k)</span>
         </div>
 
         <div class="field">
           <label for="turnoverInput" class="label muted" data-text="turnoverLabel">12-month taxable sales (NZD)</label>
           <div class="stepper">
             <button id="turnoverDown" type="button" aria-label="−5000">−5k</button>
-            <input id="turnoverInput" type="number" inputmode="numeric" min="0" max="500000" step="500" value="48000">
+            <input id="turnoverInput" class="money-input" type="text" inputmode="decimal" autocomplete="off" value="48000" aria-describedby="turnoverError">
             <button id="turnoverUp" type="button" aria-label="+5000">+5k</button>
           </div>
+          <p id="turnoverError" class="field-error" role="alert" hidden></p>
           <input id="turnoverRange" type="range" min="0" max="120000" step="1000" value="48000" aria-label="12-month taxable sales slider">
         </div>
 
@@ -169,9 +174,10 @@
           <label for="ritInput" class="label" data-text="ritLabel">Prior year Residual Income Tax (RIT)</label>
           <div class="stepper">
             <button id="ritDown" type="button" aria-label="−500">−500</button>
-            <input id="ritInput" type="number" inputmode="numeric" min="0" max="500000" step="100" value="8000">
+            <input id="ritInput" class="money-input" type="text" inputmode="decimal" autocomplete="off" value="8000" aria-describedby="ritError">
             <button id="ritUp" type="button" aria-label="+500">+500</button>
           </div>
+          <p id="ritError" class="field-error" role="alert" hidden></p>
           <input id="ritRange" type="range" min="0" max="80000" step="250" value="8000" aria-label="Prior year RIT slider">
           <div class="preset-row" role="group" aria-label="Quick RIT examples">
             <button type="button" class="pill-sm preset-rit" data-val="4500">$4,500</button>
@@ -219,6 +225,7 @@
       <h2 id="guide" data-text="help">Help &amp; Rules</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+    <select hidden id="language" aria-label="Language"></select>
 
     <button id="share" type="button" data-text="share">Share</button>
 
